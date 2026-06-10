@@ -24,9 +24,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 
-def _utc_iso(dt=None):
-    if dt is None:
+def _utc_iso(ts=None):
+    if ts is None:
         dt = datetime.now(timezone.utc)
+    else:
+        dt = datetime.fromtimestamp(ts, tz=timezone.utc)
     return dt.isoformat().replace('+00:00', 'Z')
 
 import numpy as np
@@ -92,7 +94,7 @@ class SIEMAlert:
             "severity": self.severity,
             "title": self.title,
             "description": self.description,
-            "timestamp": _utc_iso(datetime.fromtimestamp(self.timestamp, tz=timezone.utc)),
+            "timestamp": _utc_iso(self.timestamp),
             "source_ip": self.source_ip,
             "mitre_technique": self.mitre_technique,
             "confidence": self.confidence,

@@ -22,9 +22,11 @@ from typing import Optional, List
 from datetime import datetime, timezone
 
 
-def _utc_iso(dt=None):
-    if dt is None:
+def _utc_iso(ts=None):
+    if ts is None:
         dt = datetime.now(timezone.utc)
+    else:
+        dt = datetime.fromtimestamp(ts, tz=timezone.utc)
     return dt.isoformat().replace('+00:00', 'Z')
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, HTTPException
@@ -87,7 +89,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
     def packet_to_response(p: CapturedPacket, idx: int = 0) -> PacketResponse:
         return PacketResponse(
             id=f"PKT-{int(p.timestamp * 1000)}-{idx}",
-            timestamp=_utc_iso(datetime.fromtimestamp(p.timestamp, tz=timezone.utc)),
+            timestamp=_utc_iso(p.timestamp),
             src_ip=p.src_ip,
             dst_ip=p.dst_ip,
             src_port=p.src_port,
@@ -108,7 +110,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
             severity=a.severity,
             title=a.title,
             description=a.description,
-            timestamp=_utc_iso(datetime.fromtimestamp(a.timestamp, tz=timezone.utc)),
+            timestamp=_utc_iso(a.timestamp),
             source_ip=a.source_ip,
             destination_ip=a.destination_ip,
             protocol=a.protocol,

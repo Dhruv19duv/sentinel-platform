@@ -1,101 +1,59 @@
 # Contributing to SENTINEL
 
-We welcome contributions from security researchers, government auditors, enterprise partners, and open-source contributors.
+Thank you for your interest in contributing to the SENTINEL cybersecurity platform.
 
-## Quick Start
+## Getting Started
 
-```bash
-# Fork and clone
-git clone https://github.com/yourorg/sentinel.git
-cd sentinel
-
-# Set up development environment
-make setup
-
-# Run tests
-make test
-
-# Run all linters
-make lint
-```
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature/amazing-feature`
+3. Make your changes
+4. Run tests: `make test`
+5. Commit with Conventional Commits: `git commit -m "feat: add amazing feature"`
+6. Push and open a Pull Request
 
 ## Development Workflow
 
-### 1. Branch Strategy
+```bash
+# Setup
+git clone https://github.com/yourorg/sentinel.git
+cd sentinel
 
-- `main` — Production-ready code (protected)
-- `develop` — Integration branch
-- `feature/<name>` — New features (branch from `develop`)
-- `fix/<name>` — Bug fixes (branch from `develop`)
-- `hotfix/<name>` — Critical production fixes (branch from `main`)
+# Install dependencies per module
+make setup
 
-### 2. Commit Messages
+# Run all tests
+make test
 
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-<type>(<scope>): <description>
-
-[optional body]
-
-[optional footer]
+# Start development servers
+make dev
 ```
 
-Types:
-- `feat` — New feature
-- `fix` — Bug fix
-- `docs` — Documentation only
-- `style` — Formatting, no code change
-- `refactor` — Code restructuring
-- `test` — Adding/updating tests
-- `chore` — Build/config changes
+## Commit Convention
 
-### 3. Pull Request Process
+We use [Conventional Commits](https://www.conventionalcommits.org/):
 
-1. Create a feature/fix branch from `develop`
-2. Write or update tests (aim for 80%+ coverage)
-3. Run `make lint` and `make test` — all must pass
-4. Update documentation if needed
-5. Create a PR against `develop`
-6. Request review from at least 2 maintainers
-7. Squash-merge into `develop`
+- `feat:` — New feature
+- `fix:` — Bug fix
+- `docs:` — Documentation
+- `test:` — Tests
+- `refactor:` — Code refactoring
+- `chore:` — Maintenance
 
-### 4. Code Standards
+## Code Standards
 
-**Python**: Follow PEP 8, type hints mandatory for all new code.
-**Rust**: Follow Rustfmt defaults, no `unwrap()` in production code.
-**Go**: Follow `gofmt`, use `go vet` before committing.
-**C++**: Follow C++20 standard, use smart pointers over raw.
-**C**: Follow C11 standard, valgrind-clean.
-**Java**: Follow Google Java Style Guide.
-**TypeScript**: Strict mode, no `any` types.
+- **Python**: Follow PEP 8, type hints required
+- **Go**: `gofmt` formatting, `go vet` clean
+- **Rust**: `cargo clippy` clean, `cargo fmt`
+- **TypeScript**: ESLint + Prettier, strict mode
+- **Java**: Google Java style
 
-### 5. Testing Requirements
+## Pull Request Process
 
-| Language | Framework | Minimum Coverage |
-|----------|-----------|-----------------|
-| Python   | pytest    | 80%             |
-| Rust     | built-in  | 80%             |
-| Go       | built-in  | 75%             |
-| TypeScript | Vitest  | 70%             |
+1. All tests must pass
+2. TypeScript must compile with 0 errors
+3. Code review required from at least one maintainer
+4. Squash merge preferred
 
-### 6. Security Requirements
+## Security
 
-- No hardcoded secrets or credentials
-- All inputs must be validated and sanitized
-- Use parameterized queries for all database operations
-- Sign commits with GPG keys
-- Run `trivy` scan before submitting PR
-
-## Code of Conduct
-
-- Be respectful and inclusive
-- Focus on constructive feedback
-- No harassment or discrimination
-- Prioritize security and privacy
-
-## Questions?
-
-- Open a [Discussion](https://github.com/yourorg/sentinel/discussions)
-- Email: dev@sentinel-platform.io
-- Security: security@sentinel-platform.io
+See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
