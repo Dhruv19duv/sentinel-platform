@@ -8,6 +8,7 @@ import SIEM from './pages/SIEM'
 import Vulnerabilities from './pages/Vulnerabilities'
 import Forensics from './pages/Forensics'
 import Compliance from './pages/Compliance'
+import NetworkDetection from './pages/NetworkDetection'
 
 function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -27,6 +28,7 @@ function App() {
             <Route path="/vulnerabilities" element={<Vulnerabilities />} />
             <Route path="/forensics" element={<Forensics />} />
             <Route path="/compliance" element={<Compliance />} />
+            <Route path="/network-detection" element={<NetworkDetection />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import {
   Shield, Activity, FileText,
   ChevronLeft, ChevronRight,
-  BarChart3, Target, Siren,
+  BarChart3, Target, Siren, Radio,
 } from 'lucide-react'
 
 interface SidebarProps {
@@ -12,6 +12,7 @@ interface SidebarProps {
 
 const navItems = [
   { path: '/', label: 'Overview', icon: Activity },
+  { path: '/network-detection', label: 'Net Detection', icon: Radio },
   { path: '/threats', label: 'Threat Detection', icon: Siren },
   { path: '/siem', label: 'SIEM & Logs', icon: BarChart3 },
   { path: '/vulnerabilities', label: 'Vulnerabilities', icon: Target },

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 
 type WSEventType =
   | 'alert.new'
+  | 'new_alert'
   | 'threat.update'
   | 'network.flow'
   | 'siem.event'
