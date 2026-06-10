@@ -189,20 +189,20 @@ class NetworkDetectionEngine:
         )
         app.include_router(self.router)
         
-        # Print status
+        # Print status (use safe ASCII to avoid Windows encoding issues)
+        mode_label = 'DEMO' if self.demo_mode else 'LIVE CAPTURE'
+        ml_label = 'TRAINED' if self.anom_detector.is_trained else 'TRAINING...'
+        db_label = 'CONNECTED' if self.db.is_connected else 'IN-MEMORY'
         print(f"""
-╔══════════════════════════════════════════════════╗
-║          SENTINEL — Module 1 Running             ║
-╠══════════════════════════════════════════════════╣
-║  Mode:      {'DEMO' if self.demo_mode else 'LIVE CAPTURE':<30} ║
-║  API:       http://localhost:{port:<7}                    ║
-║  WebSocket: ws://localhost:{port:<7}/ws                ║
-║  Dashboard: http://localhost:3000                       ║
-║  Health:    http://localhost:{port:<7}/health            ║
-║                                                         ║
-║  ML Model:  {'TRAINED' if self.anom_detector.is_trained else 'TRAINING...':<30} ║
-║  Database:  {'CONNECTED' if self.db.is_connected else 'IN-MEMORY':<30} ║
-╚══════════════════════════════════════════════════╝
+=== SENTINEL - Module 1 Running ===
+  Mode:       {mode_label:<30}
+  API:        http://localhost:{port:<7}
+  WebSocket:  ws://localhost:{port:<7}/ws
+  Dashboard:  http://localhost:3000
+  Health:     http://localhost:{port:<7}/health
+  ML Model:   {ml_label:<30}
+  Database:   {db_label:<30}
+====================================
 """)
         
         # 8. Run server (blocking)

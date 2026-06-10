@@ -1,0 +1,35 @@
+{
+  "__inputs": [],
+  "__requires": [],
+  "dashboard": {
+    "title": "SENTINEL Platform Overview",
+    "description": "High-level security monitoring dashboard for SENTINEL platform",
+    "tags": ["sentinel", "security", "monitoring"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "title": "Events per Second",
+        "type": "stat",
+        "datasource": "Prometheus",
+        "targets": [{"expr": "rate(sentinel_events_total[1m])", "legendFormat": "EPS"}],
+        "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0}
+      },
+      {
+        "title": "Active Threats",
+        "type": "stat",
+        "datasource": "Prometheus",
+        "targets": [{"expr": "sentinel_active_threats", "legendFormat": "Threats"}],
+        "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0}
+      },
+      {
+        "title": "Top Source IPs",
+        "type": "table",
+        "datasource": "Prometheus",
+        "targets": [{"expr": "topk(10, sentinel_events_by_source)"}],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6}
+      }
+    ],
+    "schemaVersion": 27,
+    "version": 1
+  }
+}
