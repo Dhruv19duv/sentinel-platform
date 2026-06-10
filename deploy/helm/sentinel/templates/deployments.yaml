@@ -1,0 +1,199 @@
+{{- /* SENTINEL API Gateway */ -}}
+{{- if .Values.apiGateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-api
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "api-gateway" "module" "core" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.apiGateway.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-api
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-api
+    spec:
+      containers:
+      - name: api
+        image: {{ include "sentinel.image" (dict "image" .Values.apiGateway.image | merge .) }}
+        ports:
+        - containerPort: {{ .Values.apiGateway.port }}
+        env:
+        - name: DATABASE_URL
+          value: "postgresql://sentinel:{{ .Values.secrets.dbPassword }}@{{ .Release.Name }}-postgresql:5432/sentinel"
+        - name: REDIS_URL
+          value: "redis://:{{ .Values.secrets.redisPassword }}@{{ .Release.Name }}-redis-master:6379"
+        - name: ELASTICSEARCH_HOST
+          value: "{{ .Release.Name }}-elasticsearch"
+        - name: KAFKA_BROKERS
+          value: "{{ .Release.Name }}-kafka:9092"
+        {{- if .Values.apiGateway.extraEnv }}
+        {{- toYaml .Values.apiGateway.extraEnv | nindent 8 }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.apiGateway.resources | nindent 10 }}
+        readinessProbe:
+          {{- include "sentinel.probe" (dict "path" "/health" "port" .Values.apiGateway.port) | nindent 10 }}
+---
+{{- end }}
+
+{{- /* SENTINEL Dashboard */ -}}
+{{- if .Values.dashboard.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-dashboard
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "dashboard" "module" "core" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.dashboard.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-dashboard
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-dashboard
+    spec:
+      containers:
+      - name: dashboard
+        image: {{ include "sentinel.image" (dict "image" .Values.dashboard.image | merge .) | nindent 12 }}
+        ports:
+        - containerPort: {{ .Values.dashboard.port }}
+        resources:
+          {{- toYaml .Values.dashboard.resources | nindent 10 }}
+---
+{{- end }}
+
+{{- /* ML Engine */ -}}
+{{- if .Values.mlEngine.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-ml
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "ml-engine" "module" "network-detection" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.mlEngine.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-ml
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-ml
+    spec:
+      {{- if .Values.mlEngine.gpuEnabled }}
+      nodeSelector:
+        nvidia.com/gpu: "true"
+      {{- end }}
+      containers:
+      - name: ml-engine
+        image: {{ include "sentinel.image" (dict "image" .Values.mlEngine.image | merge .) | nindent 12 }}
+        ports:
+        - containerPort: {{ .Values.mlEngine.port }}
+        env:
+        - name: SENTINEL_ML_PORT
+          value: "{{ .Values.mlEngine.port }}"
+        resources:
+          {{- toYaml .Values.mlEngine.resources | nindent 10 }}
+        readinessProbe:
+          {{- include "sentinel.probe" (dict "path" "/health" "port" .Values.mlEngine.port) | nindent 10 }}
+---
+{{- end }}
+
+{{- /* SIEM Ingestor */ -}}
+{{- if .Values.siem.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-siem
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "siem-ingestor" "module" "siem" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.siem.ingestor.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-siem
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-siem
+    spec:
+      containers:
+      - name: ingestor
+        image: {{ include "sentinel.image" (dict "image" .Values.siem.ingestor.image | merge .) | nindent 12 }}
+        args: ["--port", "{{ .Values.siem.ingestor.port }}", "--workers", "{{ .Values.siem.ingestor.workers }}"]
+        ports:
+        - containerPort: {{ .Values.siem.ingestor.port }}
+        env:
+        - name: KAFKA_BROKERS
+          value: "{{ .Release.Name }}-kafka:9092"
+        resources:
+          {{- toYaml .Values.siem.ingestor.resources | nindent 10 }}
+---
+{{- end }}
+
+{{- /* SOAR Orchestrator */ -}}
+{{- if .Values.soar.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-soar
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "soar-orchestrator" "module" "soar" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.soar.orchestrator.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-soar
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-soar
+    spec:
+      containers:
+      - name: orchestrator
+        image: {{ include "sentinel.image" (dict "image" .Values.soar.orchestrator.image | merge .) | nindent 12 }}
+        ports:
+        - containerPort: {{ .Values.soar.orchestrator.port }}
+        resources:
+          {{- toYaml .Values.soar.orchestrator.resources | nindent 10 }}
+---
+{{- end }}
+
+{{- /* Forensics Engine */ -}}
+{{- if .Values.forensics.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-forensics
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "forensics-engine" "module" "forensics" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.forensics.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-forensics
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-forensics
+    spec:
+      containers:
+      - name: analyzer
+        image: {{ include "sentinel.image" (dict "image" .Values.forensics.image | merge .) | nindent 12 }}
+        volumeMounts:
+        - name: evidence
+          mountPath: /data/evidence
+        resources:
+          {{- toYaml .Values.forensics.resources | nindent 10 }}
+      volumes:
+      - name: evidence
+        persistentVolumeClaim:
+          claimName: {{ include "sentinel.fullname" . }}-forensics-evidence
+---
+{{- end }}

@@ -1,0 +1,30 @@
+# SENTINEL Node.js Module — Docker Build
+# Usage: docker build -f deploy/docker/Dockerfile.node \
+#   --build-arg NODE_MODULE=modules/04-threat-intelligence/nodejs-feeds \
+#   -t sentinel/threat-intel .
+
+FROM node:20-alpine AS build
+
+ARG NODE_MODULE
+
+WORKDIR /app
+COPY ${NODE_MODULE}/package*.json ./
+RUN npm ci --only=production
+
+COPY ${NODE_MODULE}/src/ ./src/
+
+FROM node:20-alpine
+
+RUN apk add --no-cache ca-certificates tzdata
+
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/src ./src
+
+# Security: run as non-root
+USER node
+
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD node -e "require('http').get('http://localhost:8080/health', r => process.exit(r.statusCode === 200 ? 0 : 1))"
+
+CMD ["node", "src/main.js"]

@@ -1,0 +1,44 @@
+# SENTINEL Platform — Prometheus Monitoring Configuration
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+rule_files:
+  - "alerts.yml"
+
+scrape_configs:
+  - job_name: 'sentinel-api'
+    static_configs:
+      - targets: ['api-gateway:8000']
+    metrics_path: '/metrics'
+
+  - job_name: 'sentinel-ml-engine'
+    static_configs:
+      - targets: ['ml-engine:8001']
+    metrics_path: '/metrics'
+
+  - job_name: 'sentinel-postgres'
+    static_configs:
+      - targets: ['postgres:9187']
+
+  - job_name: 'sentinel-elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch:9200']
+
+  - job_name: 'sentinel-redis'
+    static_configs:
+      - targets: ['redis:9121']
+
+  - job_name: 'sentinel-kafka'
+    static_configs:
+      - targets: ['kafka:9092']
+
+  - job_name: 'sentinel-node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']

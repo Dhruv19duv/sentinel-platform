@@ -1,0 +1,130 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sentinel-platform
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/yourorg/sentinel.git
+    targetRevision: main
+    path: deploy/helm/sentinel
+    helm:
+      valueFiles:
+        - values.yaml
+      parameters:
+        - name: global.environment
+          value: production
+        - name: global.imageTag
+          value: main
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sentinel-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+      - ApplyOutOfSyncOnly=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+---
+# Infrastructure dependencies
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sentinel-infra
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://charts.bitnami.com/bitnami
+    targetRevision: 12.x
+    chart: postgresql
+    helm:
+      values: |
+        auth:
+          database: sentinel
+          username: sentinel
+          password: ${DB_PASSWORD}
+        primary:
+          persistence:
+            size: 100Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sentinel-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sentinel-monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    targetRevision: 25.x
+    chart: prometheus
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sentinel-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+# ApplicationSet for multi-environment deployment
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: sentinel-environments
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - env: dev
+            branch: develop
+            ingress: sentinel-dev.platform.local
+          - env: staging
+            branch: staging
+            ingress: sentinel-staging.platform.local
+          - env: production
+            branch: main
+            ingress: sentinel.platform.local
+  template:
+    metadata:
+      name: 'sentinel-{{ env }}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/yourorg/sentinel.git
+        targetRevision: '{{ branch }}'
+        path: deploy/helm/sentinel
+        helm:
+          parameters:
+            - name: global.environment
+              value: '{{ env }}'
+            - name: global.imageTag
+              value: '{{ branch }}'
+            - name: ingress.host
+              value: '{{ ingress }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: sentinel-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

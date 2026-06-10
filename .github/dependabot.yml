@@ -1,0 +1,108 @@
+# SENTINEL — Dependabot Configuration
+# Automates dependency updates across all modules
+
+version: 2
+updates:
+  # Python modules
+  - package-ecosystem: "pip"
+    directory: "/web/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "python"
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: "pip"
+    directory: "/modules/01-network-threat-detection/python-ml"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "python"
+
+  - package-ecosystem: "pip"
+    directory: "/modules/03-vulnerability-scanner/python-reporter"
+    schedule:
+      interval: "weekly"
+      labels: ["dependencies", "python"]
+
+  - package-ecosystem: "pip"
+    directory: "/modules/04-threat-intelligence/python-darkweb"
+    schedule:
+      interval: "weekly"
+      labels: ["dependencies", "python"]
+
+  - package-ecosystem: "pip"
+    directory: "/modules/06-digital-forensics/python-analyzer"
+    schedule:
+      interval: "weekly"
+      labels: ["dependencies", "python"]
+
+  # Rust modules
+  - package-ecosystem: "cargo"
+    directory: "/modules/01-network-threat-detection/rust-sniffer"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      labels: ["dependencies", "rust"]
+
+  - package-ecosystem: "cargo"
+    directory: "/modules/03-vulnerability-scanner/rust-scanner"
+    schedule:
+      interval: "weekly"
+      labels: ["dependencies", "rust"]
+
+  # Go modules
+  - package-ecosystem: "gomod"
+    directory: "/modules/02-siem-ai-log-intelligence/go-ingestor"
+    schedule:
+      interval: "weekly"
+      day: "wednesday"
+      labels: ["dependencies", "go"]
+
+  - package-ecosystem: "gomod"
+    directory: "/modules/05-soar-incident-response/go-orchestrator"
+    schedule:
+      interval: "weekly"
+      labels: ["dependencies", "go"]
+
+  # Node.js / Frontend
+  - package-ecosystem: "npm"
+    directory: "/web/frontend"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      labels: ["dependencies", "javascript"]
+
+  - package-ecosystem: "npm"
+    directory: "/modules/04-threat-intelligence/nodejs-feeds"
+    schedule:
+      interval: "weekly"
+      labels: ["dependencies", "javascript"]
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+    labels:
+      - "dependencies"
+      - "ci-cd"
+
+  # Docker
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+    labels:
+      - "dependencies"
+      - "docker"

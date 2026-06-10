@@ -1,0 +1,19 @@
+{{- /* Forensics Evidence PVC */ -}}
+{{- if .Values.forensics.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "sentinel.fullname" . }}-forensics-evidence
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "forensics-engine" "module" "forensics" | merge .) | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.forensics.storage.size }}
+  {{- if .Values.forensics.storage.storageClass }}
+  storageClassName: {{ .Values.forensics.storage.storageClass }}
+  {{- end }}
+---
+{{- end }}

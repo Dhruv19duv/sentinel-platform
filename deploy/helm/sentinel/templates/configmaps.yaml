@@ -1,0 +1,32 @@
+{{- /* SENTINEL ConfigMap */ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "sentinel.fullname" . }}-config
+  labels:
+    {{- include "sentinel.labels" . | nindent 4 }}
+data:
+  POSTGRES_HOST: "{{ .Release.Name }}-postgresql"
+  POSTGRES_DB: "{{ .Values.postgresql.auth.database }}"
+  REDIS_HOST: "{{ .Release.Name }}-redis-master"
+  ELASTICSEARCH_HOST: "{{ .Release.Name }}-elasticsearch"
+  KAFKA_BROKERS: "{{ .Release.Name }}-kafka:9092"
+  SENTINEL_ML_HOST: "{{ include "sentinel.fullname" . }}-ml"
+  SENTINEL_ML_PORT: "{{ .Values.mlEngine.port }}"
+  LOG_LEVEL: "{{ .Values.global.logLevel | default "info" }}"
+  SENTINEL_ENVIRONMENT: "{{ .Values.global.environment }}"
+  DNS_DOMAIN: "{{ .Values.global.dnsDomain }}"
+---
+{{- /* SENTINEL Secrets (override with Vault/SealedSecrets/External Secrets Operator in production) */ -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "sentinel.fullname" . }}-secrets
+  labels:
+    {{- include "sentinel.labels" . | nindent 4 }}
+type: Opaque
+data:
+  db_password: {{ include "sentinel.secret" (dict "key" "dbPassword" | merge .) }}
+  jwt_secret: {{ include "sentinel.secret" (dict "key" "jwtSecret" | merge .) }}
+  api_key: {{ include "sentinel.secret" (dict "key" "apiKey" | merge .) }}
+  redis_password: {{ include "sentinel.secret" (dict "key" "redisPassword" | merge .) }}

@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-cyber-border;
+  }
+  
+  body {
+    @apply bg-cyber-dark text-cyber-text font-sans;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-cyber-darker;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-cyber-border rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-cyber-muted;
+  }
+}
+
+@layer components {
+  .cyber-card {
+    @apply bg-cyber-card border border-cyber-border rounded-lg p-4 
+           hover:border-cyber-green/30 transition-all duration-300;
+  }
+
+  .cyber-card-glow {
+    @apply cyber-card;
+    box-shadow: 0 0 15px rgba(0, 255, 65, 0.05);
+  }
+
+  .cyber-stat {
+    @apply text-2xl font-bold font-mono;
+  }
+
+  .cyber-label {
+    @apply text-xs font-medium text-cyber-muted uppercase tracking-wider;
+  }
+
+  .cyber-badge {
+    @apply px-2 py-0.5 rounded text-xs font-semibold font-mono;
+  }
+
+  .cyber-badge-critical {
+    @apply cyber-badge bg-red-500/20 text-red-400 border border-red-500/30;
+  }
+
+  .cyber-badge-high {
+    @apply cyber-badge bg-orange-500/20 text-orange-400 border border-orange-500/30;
+  }
+
+  .cyber-badge-medium {
+    @apply cyber-badge bg-yellow-500/20 text-yellow-400 border border-yellow-500/30;
+  }
+
+  .cyber-badge-low {
+    @apply cyber-badge bg-blue-500/20 text-blue-400 border border-blue-500/30;
+  }
+
+  .cyber-btn {
+    @apply px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200
+           active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cyber-btn-primary {
+    @apply cyber-btn bg-cyber-green/20 text-cyber-green border border-cyber-green/40
+           hover:bg-cyber-green/30 hover:shadow-[0_0_20px_rgba(0,255,65,0.15)];
+  }
+
+  .cyber-btn-danger {
+    @apply cyber-btn bg-red-500/20 text-red-400 border border-red-500/40
+           hover:bg-red-500/30 hover:shadow-[0_0_20px_rgba(255,0,64,0.15)];
+  }
+
+  .data-stream {
+    @apply relative overflow-hidden;
+  }
+
+  .data-stream::after {
+    content: '';
+    @apply absolute inset-0;
+    background: linear-gradient(90deg, transparent, rgba(0, 255, 65, 0.03), transparent);
+    animation: dataStream 20s linear infinite;
+  }
+
+  .threat-pulse {
+    animation: threatPulse 2s ease-in-out infinite;
+  }
+
+  @keyframes threatPulse {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(255, 0, 64, 0.4);
+    }
+    50% {
+      box-shadow: 0 0 0 10px rgba(255, 0, 64, 0);
+    }
+  }
+
+  .grid-bg {
+    background-image:
+      linear-gradient(rgba(0, 255, 65, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 255, 65, 0.03) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+}
+
+/* Terminal-like text effect */
+.terminal-text {
+  @apply font-mono;
+  text-shadow: 0 0 5px rgba(0, 255, 65, 0.3);
+}

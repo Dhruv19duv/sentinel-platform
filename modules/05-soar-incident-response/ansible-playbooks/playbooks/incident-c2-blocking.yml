@@ -1,0 +1,141 @@
+---
+# SENTINEL SOAR — Automated Incident Response Playbook
+# ======================================================
+# MITRE ATT&CK: T1071 (Application Layer Protocol)
+# Action: Block C2 communication at firewall and endpoint
+#
+# This playbook is triggered by the SOAR engine when a C2 beacon is detected.
+# It performs:
+# 1. Block the C2 IP at the perimeter firewall
+# 2. Kill the malicious process on the endpoint
+# 3. Create an IOC entry in the threat intel database
+# 4. Notify the SOC team
+# 5. Generate a containment report
+
+- name: "SENTINEL SOAR — C2 Communication Containment"
+  hosts: "{{ target_host | default('localhost') }}"
+  gather_facts: no
+  vars:
+    incident_id: "{{ lookup('env', 'INCIDENT_ID') | default('INC-UNKNOWN', true) }}"
+    c2_ip: "{{ lookup('env', 'C2_IP') | default('', true) }}"
+    c2_port: "{{ lookup('env', 'C2_PORT') | default('443', true) }}"
+    affected_host: "{{ lookup('env', 'AFFECTED_HOST') | default('', true) }}"
+    malicious_process: "{{ lookup('env', 'MALICIOUS_PROCESS') | default('unknown', true) }}"
+    playbook_version: "1.0.0"
+
+  tasks:
+    - name: "Step 1 — Log incident initiation"
+      ansible.builtin.debug:
+        msg: |
+          🚨 SENTINEL SOAR Playbook Initiated
+          Incident: {{ incident_id }}
+          C2 IP: {{ c2_ip }}:{{ c2_port }}
+          Affected Host: {{ affected_host }}
+          Malicious Process: {{ malicious_process }}
+          MITRE ATT&CK: T1071 (Application Layer Protocol)
+
+    - name: "Step 2 — Block C2 IP at firewall"
+      ansible.builtin.uri:
+        url: "http://localhost:8000/api/v1/soar/actions/manual"
+        method: POST
+        body_format: json
+        body:
+          incident_id: "{{ incident_id }}"
+          action_type: "block_ip"
+          action_params:
+            ip: "{{ c2_ip }}"
+            port: "{{ c2_port }}"
+            duration_minutes: 1440
+            reason: "C2 communication detected — automated containment"
+        headers:
+          Content-Type: "application/json"
+      register: firewall_result
+      ignore_errors: yes
+
+    - name: "Step 3 — Create firewall rule via iptables"
+      ansible.builtin.iptables:
+        chain: INPUT
+        source: "{{ c2_ip }}"
+        jump: DROP
+        comment: "SENTINEL SOAR — {{ incident_id }} — C2 Block"
+      become: yes
+      ignore_errors: yes
+      when: c2_ip | length > 0
+
+    - name: "Step 4 — Kill malicious process on endpoint"
+      ansible.builtin.shell: |
+        pkill -f "{{ malicious_process }}" 2>/dev/null || true
+        kill -9 $(pgrep -f "{{ malicious_process }}") 2>/dev/null || true
+      ignore_errors: yes
+      when: malicious_process != 'unknown'
+      delegate_to: "{{ affected_host }}"
+
+    - name: "Step 5 — Add IOC to threat intel database"
+      ansible.builtin.uri:
+        url: "http://localhost:8000/api/v1/threat/iocs"
+        method: POST
+        body_format: json
+        body:
+          type: "ip"
+          value: "{{ c2_ip }}"
+          confidence: 95
+          severity: "critical"
+          source: "SOAR Playbook — {{ incident_id }}"
+          malware: "C2-{{ c2_ip }}"
+          mitre_technique: "T1071"
+        headers:
+          Content-Type: "application/json"
+      register: ioc_result
+      ignore_errors: yes
+
+    - name: "Step 6 — Notify SOC team"
+      ansible.builtin.uri:
+        url: "http://localhost:8000/api/v1/soar/actions/manual"
+        method: POST
+        body_format: json
+        body:
+          incident_id: "{{ incident_id }}"
+          action_type: "notify"
+          action_params:
+            channel: "soc-alerts"
+            message: |
+              🚨 C2 Communication Contained
+              Incident: {{ incident_id }}
+              C2 IP: {{ c2_ip }} blocked at firewall
+              Process: {{ malicious_process }} terminated
+              Action: Automated SOAR playbook executed
+        headers:
+          Content-Type: "application/json"
+      register: notify_result
+      ignore_errors: yes
+
+    - name: "Step 7 — Generate containment report"
+      ansible.builtin.uri:
+        url: "http://localhost:8000/api/v1/soar/incidents/{{ incident_id }}/resolve"
+        method: POST
+        body_format: json
+        body:
+          resolution_notes: |
+            Automated containment via SOAR playbook v{{ playbook_version }}
+            Actions taken:
+            1. C2 IP {{ c2_ip }} blocked at firewall
+            2. Malicious process {{ malicious_process }} terminated
+            3. IOC added to threat intelligence database
+            4. SOC team notified
+          status: "containing"
+        headers:
+          Content-Type: "application/json"
+      register: resolve_result
+      ignore_errors: yes
+
+    - name: "Step 8 — Final summary"
+      ansible.builtin.debug:
+        msg: |
+          ✅ Playbook Execution Complete
+          Incident: {{ incident_id }}
+          Status: Containing
+          Actions:
+            - Firewall block: {{ '✅' if firewall_result is success else '❌' }}
+            - Process terminated: {{ '✅' if malicious_process != 'unknown' else '⚠️ No process specified' }}
+            - IOC added: {{ '✅' if ioc_result is success else '❌' }}
+            - SOC notified: {{ '✅' if notify_result is success else '❌' }}

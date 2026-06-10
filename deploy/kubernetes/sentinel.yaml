@@ -1,0 +1,747 @@
+# SENTINEL Platform — Kubernetes Deployment
+# Deploys all 6 core modules as microservices
+# ---
+# Usage: kubectl apply -f sentinel.yaml
+# Namespace: sentinel-system
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sentinel-system
+---
+# ============================================================
+# ConfigMap — Shared Configuration
+# ============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sentinel-config
+  namespace: sentinel-system
+data:
+  POSTGRES_HOST: "postgres"
+  POSTGRES_DB: "sentinel"
+  REDIS_HOST: "redis"
+  ELASTICSEARCH_HOST: "elasticsearch"
+  KAFKA_BROKERS: "kafka:9092"
+  SENTINEL_ML_HOST: "ml-engine"
+  SENTINEL_ML_PORT: "8001"
+  LOG_LEVEL: "info"
+---
+# ============================================================
+# Module 1: Network Threat Detection — Rust Packet Sniffer
+# ============================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: network-sniffer
+  namespace: sentinel-system
+  labels:
+    app: sentinel
+    module: network-detection
+spec:
+  selector:
+    matchLabels:
+      app: network-sniffer
+  template:
+    metadata:
+      labels:
+        app: network-sniffer
+    spec:
+      hostNetwork: true
+      containers:
+      - name: sniffer
+        image: sentinel/network-sniffer:latest
+        args: ["--interface", "eth0", "--ml-detection", "--anomaly-server", "http://ml-engine:8001"]
+        securityContext:
+          capabilities:
+            add: ["NET_RAW", "NET_ADMIN", "SYS_ADMIN"]
+        resources:
+          limits:
+            memory: "1Gi"
+            cpu: "2"
+            hugepages-2Mi: "512Mi"
+          requests:
+            memory: "512Mi"
+            cpu: "1"
+        volumeMounts:
+        - name: pcap-storage
+          mountPath: /data/pcap
+      volumes:
+      - name: pcap-storage
+        hostPath:
+          path: /data/sentinel/pcap
+          type: DirectoryOrCreate
+---
+# Module 1: C++ IDS Engine
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ids-engine
+  namespace: sentinel-system
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: ids-engine
+  template:
+    metadata:
+      labels:
+        app: ids-engine
+    spec:
+      containers:
+      - name: ids
+        image: sentinel/ids-engine:latest
+        ports:
+        - containerPort: 8080
+        resources:
+          limits: { memory: "2Gi", cpu: "4" }
+          requests: { memory: "1Gi", cpu: "1" }
+---
+# Module 1: Python ML Anomaly Detection Engine
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-engine
+  namespace: sentinel-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ml-engine
+  template:
+    metadata:
+      labels:
+        app: ml-engine
+    spec:
+      containers:
+      - name: ml-engine
+        image: sentinel/ml-engine:latest
+        ports:
+        - containerPort: 8001
+        envFrom:
+        - configMapRef:
+            name: sentinel-config
+        resources:
+          limits: { memory: "4Gi", cpu: "4", nvidia.com/gpu: "1" }
+          requests: { memory: "2Gi", cpu: "1" }
+        readinessProbe:
+          httpGet: { path: /health, port: 8001 }
+          initialDelaySeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-engine
+  namespace: sentinel-system
+spec:
+  selector:
+    app: ml-engine
+  ports:
+  - port: 8001
+    targetPort: 8001
+---
+# ============================================================
+# Module 2: SIEM + AI Log Intelligence — Go Ingestor
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: siem-ingestor
+  namespace: sentinel-system
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: siem-ingestor
+  template:
+    metadata:
+      labels:
+        app: siem-ingestor
+    spec:
+      containers:
+      - name: ingestor
+        image: sentinel/siem-ingestor:latest
+        args: ["--port", "8100", "--kafka-brokers", "kafka:9092", "--workers", "10"]
+        ports:
+        - containerPort: 8100
+        envFrom:
+        - configMapRef:
+            name: sentinel-config
+        resources:
+          limits: { memory: "2Gi", cpu: "2" }
+          requests: { memory: "1Gi", cpu: "1" }
+        readinessProbe:
+          httpGet: { path: /health, port: 8100 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: siem-ingestor
+  namespace: sentinel-system
+spec:
+  selector:
+    app: siem-ingestor
+  ports:
+  - port: 8100
+    targetPort: 8100
+---
+# Module 2: Java Kafka Streams Processor
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stream-processor
+  namespace: sentinel-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: stream-processor
+  template:
+    metadata:
+      labels:
+        app: stream-processor
+    spec:
+      containers:
+      - name: processor
+        image: sentinel/stream-processor:latest
+        env:
+        - name: BOOTSTRAP_SERVERS
+          value: "kafka:9092"
+        resources:
+          limits: { memory: "4Gi", cpu: "2" }
+          requests: { memory: "2Gi", cpu: "1" }
+---
+# ============================================================
+# Module 3: Vulnerability Scanner
+# ============================================================
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: vuln-scanner
+  namespace: sentinel-system
+spec:
+  schedule: "0 */6 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: scanner
+            image: sentinel/vuln-scanner:latest
+            args: ["--target", "10.0.0.0/24", "--ports", "1-1000"]
+            resources:
+              limits: { memory: "1Gi", cpu: "2" }
+              requests: { memory: "512Mi", cpu: "1" }
+          restartPolicy: OnFailure
+---
+# ============================================================
+# Module 4: Threat Intelligence — Node.js Collector
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: threat-intel
+  namespace: sentinel-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: threat-intel
+  template:
+    metadata:
+      labels:
+        app: threat-intel
+    spec:
+      containers:
+      - name: collector
+        image: sentinel/threat-intel:latest
+        env:
+        - name: STIX_FEED_URLS
+          value: "https://otx.alienvault.com,https://threatfox.abuse.ch"
+        resources:
+          limits: { memory: "1Gi", cpu: "1" }
+          requests: { memory: "512Mi", cpu: "500m" }
+---
+# ============================================================
+# Module 5: SOAR Incident Response
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: soar-orchestrator
+  namespace: sentinel-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: soar-orchestrator
+  template:
+    metadata:
+      labels:
+        app: soar-orchestrator
+    spec:
+      containers:
+      - name: orchestrator
+        image: sentinel/soar-orchestrator:latest
+        ports:
+        - containerPort: 8200
+        resources:
+          limits: { memory: "1Gi", cpu: "1" }
+          requests: { memory: "512Mi", cpu: "500m" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: soar-orchestrator
+  namespace: sentinel-system
+spec:
+  selector:
+    app: soar-orchestrator
+  ports:
+  - port: 8200
+    targetPort: 8200
+---
+# ============================================================
+# Module 6: Digital Forensics
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forensics-engine
+  namespace: sentinel-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: forensics-engine
+  template:
+    metadata:
+      labels:
+        app: forensics-engine
+    spec:
+      containers:
+      - name: analyzer
+        image: sentinel/forensics-analyzer:latest
+        resources:
+          limits: { memory: "8Gi", cpu: "4" }
+          requests: { memory: "4Gi", cpu: "2" }
+        volumeMounts:
+        - name: evidence-storage
+          mountPath: /data/evidence
+      volumes:
+      - name: evidence-storage
+        persistentVolumeClaim:
+          claimName: evidence-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: evidence-pvc
+  namespace: sentinel-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Ti
+---
+# ============================================================
+# API Gateway (FastAPI)
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: sentinel-system
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+      - name: api
+        image: sentinel/api-gateway:latest
+        ports:
+        - containerPort: 8000
+        envFrom:
+        - configMapRef:
+            name: sentinel-config
+        resources:
+          limits: { memory: "2Gi", cpu: "2" }
+          requests: { memory: "1Gi", cpu: "1" }
+        readinessProbe:
+          httpGet: { path: /health, port: 8000 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: sentinel-system
+spec:
+  type: ClusterIP
+  selector:
+    app: api-gateway
+  ports:
+  - port: 8000
+    targetPort: 8000
+---
+# ============================================================
+# Frontend Dashboard
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sentinel-dashboard
+  namespace: sentinel-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sentinel-dashboard
+  template:
+    metadata:
+      labels:
+        app: sentinel-dashboard
+    spec:
+      containers:
+      - name: dashboard
+        image: sentinel/dashboard:latest
+        ports:
+        - containerPort: 80
+        resources:
+          limits: { memory: "512Mi", cpu: "500m" }
+          requests: { memory: "256Mi", cpu: "250m" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sentinel-dashboard
+  namespace: sentinel-system
+spec:
+  type: LoadBalancer
+  selector:
+    app: sentinel-dashboard
+  ports:
+  - port: 80
+    targetPort: 80
+---
+# ============================================================
+# Ingress
+# ============================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sentinel-ingress
+  namespace: sentinel-system
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  rules:
+  - host: sentinel.platform.local
+    http:
+      paths:
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: api-gateway
+            port:
+              number: 8000
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: sentinel-dashboard
+            port:
+              number: 80
+---
+# ============================================================
+# Infrastructure: PostgreSQL, Redis, Elasticsearch, Kafka
+# ============================================================
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: sentinel-system
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:16-alpine
+        env:
+        - name: POSTGRES_DB
+          value: "sentinel"
+        - name: POSTGRES_USER
+          value: "sentinel"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: sentinel-secrets
+              key: db_password
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+  - metadata:
+      name: postgres-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 100Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: sentinel-system
+spec:
+  selector:
+    app: postgres
+  ports:
+  - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: sentinel-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+        resources:
+          limits: { memory: "2Gi", cpu: "1" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: sentinel-system
+spec:
+  selector:
+    app: redis
+  ports:
+  - port: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: elasticsearch
+  namespace: sentinel-system
+spec:
+  serviceName: elasticsearch
+  replicas: 3
+  selector:
+    matchLabels:
+      app: elasticsearch
+  template:
+    metadata:
+      labels:
+        app: elasticsearch
+    spec:
+      containers:
+      - name: elasticsearch
+        image: elasticsearch:8.11.0
+        env:
+        - name: ES_JAVA_OPTS
+          value: "-Xms2g -Xmx2g"
+        - name: discovery.type
+          value: "single-node"
+        resources:
+          limits: { memory: "4Gi", cpu: "2" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+  namespace: sentinel-system
+spec:
+  selector:
+    app: elasticsearch
+  ports:
+  - port: 9200
+    targetPort: 9200
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: sentinel-system
+spec:
+  serviceName: kafka
+  replicas: 3
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      containers:
+      - name: kafka
+        image: confluentinc/cp-kafka:7.5.0
+        ports:
+        - containerPort: 9092
+        env:
+        - name: KAFKA_BROKER_ID
+          value: "1"
+        - name: KAFKA_ZOOKEEPER_CONNECT
+          value: "zookeeper:2181"
+        - name: KAFKA_ADVERTISED_LISTENERS
+          value: "PLAINTEXT://kafka:9092"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zookeeper
+  namespace: sentinel-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zookeeper
+  template:
+    metadata:
+      labels:
+        app: zookeeper
+    spec:
+      containers:
+      - name: zookeeper
+        image: confluentinc/cp-zookeeper:7.5.0
+        env:
+        - name: ZOOKEEPER_CLIENT_PORT
+          value: "2181"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: sentinel-system
+spec:
+  selector:
+    app: kafka
+  ports:
+  - port: 9092
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zookeeper
+  namespace: sentinel-system
+spec:
+  selector:
+    app: zookeeper
+  ports:
+  - port: 2181
+---
+# ============================================================
+# Monitoring: Prometheus + Grafana
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: sentinel-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      containers:
+      - name: prometheus
+        image: prom/prometheus:latest
+        ports:
+        - containerPort: 9090
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: sentinel-system
+spec:
+  selector:
+    app: prometheus
+  ports:
+  - port: 9090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: sentinel-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      containers:
+      - name: grafana
+        image: grafana/grafana:latest
+        ports:
+        - containerPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: sentinel-system
+spec:
+  type: ClusterIP
+  selector:
+    app: grafana
+  ports:
+  - port: 3000
+---
+# ============================================================
+# Secret (placeholder — use Vault or SealedSecrets in production)
+# ============================================================
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sentinel-secrets
+  namespace: sentinel-system
+type: Opaque
+data:
+  db_password: c2VudGluZWwxMjM=  # sentinel123
+  jwt_secret: c2VudGluZWwtcGxhdGZvcm0tand0LXNlY3JldA==
+  api_key: c2VudGluZWwtYXBpLWtleS0yMDI2

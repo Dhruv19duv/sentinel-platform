@@ -1,0 +1,46 @@
+# SENTINEL Rust Module — Multi-stage Docker Build
+# Usage: docker build -f deploy/docker/Dockerfile.rust \
+#   --build-arg RUST_MODULE=modules/01-network-threat-detection/rust-sniffer \
+#   --build-arg BINARY_NAME=network-sniffer \
+#   -t sentinel/network-sniffer .
+
+# ── Stage 1: Build ──
+FROM rust:1.78-slim-bookworm AS builder
+
+ARG RUST_MODULE
+ARG BINARY_NAME
+ARG TARGETARCH
+
+WORKDIR /app
+
+# Install system dependencies for pcap
+RUN apt-get update && apt-get install -y \
+    libpcap-dev \
+    cmake \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy module source (each Rust crate has its own Cargo.toml)
+COPY ${RUST_MODULE}/ ./module/
+
+WORKDIR /app/module
+
+# Build with release optimizations
+RUN cargo build --release && \
+    cp target/release/${BINARY_NAME} /app/sentinel-binary
+
+# ── Stage 2: Runtime ──
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y \
+    libpcap-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/sentinel-binary /usr/local/bin/sentinel
+
+# Security: run as non-root
+RUN useradd -m -s /bin/bash sentinel
+USER sentinel
+
+ENTRYPOINT ["sentinel"]

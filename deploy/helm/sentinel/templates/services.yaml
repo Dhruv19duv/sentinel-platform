@@ -1,0 +1,96 @@
+{{- /* SENTINEL Services */ -}}
+
+{{- /* API Gateway Service */ -}}
+{{- if .Values.apiGateway.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sentinel.fullname" . }}-api
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "api-gateway" "module" "core" | merge .) | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "sentinel.fullname" . }}-api
+  ports:
+  - port: {{ .Values.apiGateway.port }}
+    targetPort: {{ .Values.apiGateway.port }}
+    name: http
+---
+{{- end }}
+
+{{- /* Dashboard Service */ -}}
+{{- if .Values.dashboard.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sentinel.fullname" . }}-dashboard
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "dashboard" "module" "core" | merge .) | nindent 4 }}
+spec:
+  type: {{ .Values.dashboard.serviceType }}
+  selector:
+    app: {{ include "sentinel.fullname" . }}-dashboard
+  ports:
+  - port: {{ .Values.dashboard.port }}
+    targetPort: {{ .Values.dashboard.port }}
+    name: http
+---
+{{- end }}
+
+{{- /* ML Engine Service */ -}}
+{{- if .Values.mlEngine.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sentinel.fullname" . }}-ml
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "ml-engine" "module" "network-detection" | merge .) | nindent 4 }}
+spec:
+  clusterIP: None  # Headless for internal discovery
+  selector:
+    app: {{ include "sentinel.fullname" . }}-ml
+  ports:
+  - port: {{ .Values.mlEngine.port }}
+    targetPort: {{ .Values.mlEngine.port }}
+    name: http
+---
+{{- end }}
+
+{{- /* SIEM Ingestor Service */ -}}
+{{- if .Values.siem.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sentinel.fullname" . }}-siem
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "siem-ingestor" "module" "siem" | merge .) | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "sentinel.fullname" . }}-siem
+  ports:
+  - port: {{ .Values.siem.ingestor.port }}
+    targetPort: {{ .Values.siem.ingestor.port }}
+    name: http
+---
+{{- end }}
+
+{{- /* SOAR Orchestrator Service */ -}}
+{{- if .Values.soar.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sentinel.fullname" . }}-soar
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "soar-orchestrator" "module" "soar" | merge .) | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "sentinel.fullname" . }}-soar
+  ports:
+  - port: {{ .Values.soar.orchestrator.port }}
+    targetPort: {{ .Values.soar.orchestrator.port }}
+    name: http
+---
+{{- end }}

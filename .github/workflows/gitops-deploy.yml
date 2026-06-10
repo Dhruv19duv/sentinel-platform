@@ -1,0 +1,186 @@
+# SENTINEL — GitOps Deployment via ArgoCD
+# Triggers sync on main branch pushes and provides status feedback
+name: GitOps Deploy
+
+on:
+  push:
+    branches: [main, develop, staging]
+    paths:
+      - 'deploy/helm/**'
+      - 'deploy/terraform/modules/sentinel-helm/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        type: choice
+        options:
+          - dev
+          - staging
+          - production
+        required: true
+        default: dev
+      sync_only:
+        description: 'Only sync ArgoCD (skip build)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ARGOCD_SERVER: argocd.sentinel.platform.local
+  ARGOCD_AUTH_TOKEN: ${{ secrets.ARGOCD_AUTH_TOKEN }}
+
+jobs:
+  # ============================================================
+  # Determine target environment from branch
+  # ============================================================
+  environment:
+    name: Environment
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.env.outputs.name }}
+      app_name: ${{ steps.env.outputs.app_name }}
+    steps:
+      - name: Determine environment
+        id: env
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "name=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
+            echo "app_name=sentinel-${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref_name }}" = "main" ]; then
+            echo "name=production" >> $GITHUB_OUTPUT
+            echo "app_name=sentinel-production" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref_name }}" = "staging" ]; then
+            echo "name=staging" >> $GITHUB_OUTPUT
+            echo "app_name=sentinel-staging" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref_name }}" = "develop" ]; then
+            echo "name=dev" >> $GITHUB_OUTPUT
+            echo "app_name=sentinel-dev" >> $GITHUB_OUTPUT
+          fi
+
+  # ============================================================
+  # Build and push Docker images (skip if sync_only)
+  # ============================================================
+  build:
+    name: Build Images
+    needs: environment
+    if: ${{ !inputs.sync_only }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - api-gateway
+          - frontend
+          - ml-engine
+          - siem-ingestor
+          - soar-orchestrator
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.REGISTRY_URL || 'ghcr.io' }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Determine Dockerfile
+        id: dockerfile
+        run: |
+          case "${{ matrix.service }}" in
+            api-gateway) echo "file=deploy/docker/Dockerfile.api" ;;
+            frontend) echo "file=deploy/docker/Dockerfile.frontend" ;;
+            ml-engine) echo "file=deploy/docker/Dockerfile.ml" ;;
+            siem-ingestor) echo "file=deploy/docker/Dockerfile.go" ;;
+            soar-orchestrator) echo "file=deploy/docker/Dockerfile.go" ;;
+          esac >> $GITHUB_OUTPUT
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ${{ steps.dockerfile.outputs.file }}
+          push: ${{ github.ref_name == 'main' || github.ref_name == 'staging' }}
+          tags: |
+            ${{ secrets.REGISTRY_URL || 'ghcr.io' }}/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}
+            ${{ secrets.REGISTRY_URL || 'ghcr.io' }}/${{ matrix.service }}:${{ needs.environment.outputs.name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          sbom: true
+
+  # ============================================================
+  # Trigger ArgoCD sync via API
+  # ============================================================
+  deploy:
+    name: ArgoCD Sync
+    needs: [environment, build]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ArgoCD CLI
+        run: |
+          curl -sSL -o /usr/local/bin/argocd \
+            https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
+          chmod +x /usr/local/bin/argocd
+
+      - name: Authenticate with ArgoCD
+        run: |
+          argocd login ${{ env.ARGOCD_SERVER }} \
+            --auth-token ${{ env.ARGOCD_AUTH_TOKEN }} \
+            --grpc-web \
+            --insecure
+
+      - name: Sync ArgoCD Application
+        run: |
+          argocd app sync ${{ needs.environment.outputs.app_name }} \
+            --grpc-web \
+            --timeout 300 \
+            --prune \
+            --apply-out-of-sync-only
+
+      - name: Wait for healthy status
+        run: |
+          argocd app wait ${{ needs.environment.outputs.app_name }} \
+            --grpc-web \
+            --timeout 600 \
+            --health
+
+      - name: Verify deployment
+        run: |
+          echo "## GitOps Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Detail | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Environment | ${{ needs.environment.outputs.name }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Application | ${{ needs.environment.outputs.app_name }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Commit | ${{ github.sha }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Trigger | ${{ github.event_name }} |" >> $GITHUB_STEP_SUMMARY
+          argocd app get ${{ needs.environment.outputs.app_name }} \
+            --grpc-web \
+            -o json | jq -r '"| Status | \(.status.sync.status) |"'
+
+  # ============================================================
+  # Rollback on failure
+  # ============================================================
+  rollback:
+    name: Rollback
+    needs: [environment, deploy]
+    if: failure() && needs.environment.outputs.name == 'production'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rollback ArgoCD
+        run: |
+          argocd app rollback ${{ needs.environment.outputs.app_name }} \
+            --grpc-web \
+            --prune
+      - name: Notify
+        run: |
+          echo "⚠️ Production rollback triggered for ${{ needs.environment.outputs.app_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "Commit: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY

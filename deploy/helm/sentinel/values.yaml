@@ -1,0 +1,236 @@
+# SENTINEL Platform — Helm Values
+# Configuration for all 6 modules and infrastructure services
+
+# ============================================================
+# Global Settings
+# ============================================================
+global:
+  environment: production
+  namespace: sentinel-system
+  imageRegistry: sentinel
+  imageTag: latest
+  imagePullPolicy: IfNotPresent
+  dnsDomain: sentinel.cluster.local
+
+# ============================================================
+# Module 1: Network Threat Detection
+# ============================================================
+networkDetection:
+  enabled: true
+  sniffer:
+    name: network-sniffer
+    image: network-sniffer
+    replicas: 1
+    daemonSet: true  # Runs on every node
+    interface: eth0
+    mlDetection: true
+    anomalyServer: http://ml-engine:8001
+    resources:
+      limits: { memory: "1Gi", cpu: "2" }
+      requests: { memory: "512Mi", cpu: "1" }
+  idsEngine:
+    name: ids-engine
+    image: ids-engine
+    replicas: 3
+    resources:
+      limits: { memory: "2Gi", cpu: "4" }
+      requests: { memory: "1Gi", cpu: "1" }
+
+# ============================================================
+# Module 1: ML Engine
+# ============================================================
+mlEngine:
+  enabled: true
+  name: ml-engine
+  image: ml-engine
+  replicas: 2
+  port: 8001
+  gpuEnabled: false
+  resources:
+    limits: { memory: "4Gi", cpu: "4" }
+    requests: { memory: "2Gi", cpu: "1" }
+  readinessProbe:
+    path: /health
+    initialDelaySeconds: 10
+
+# ============================================================
+# Module 2: SIEM + AI Log Intelligence
+# ============================================================
+siem:
+  enabled: true
+  ingestor:
+    name: siem-ingestor
+    image: siem-ingestor
+    replicas: 3
+    port: 8100
+    workers: 10
+    outputMode: kafka  # kafka, nats, log
+    resources:
+      limits: { memory: "2Gi", cpu: "2" }
+      requests: { memory: "1Gi", cpu: "1" }
+  streamProcessor:
+    enabled: true
+    name: stream-processor
+    image: stream-processor
+    replicas: 2
+    resources:
+      limits: { memory: "4Gi", cpu: "2" }
+      requests: { memory: "2Gi", cpu: "1" }
+
+# ============================================================
+# Module 3: Vulnerability Scanner
+# ============================================================
+vulnerabilityScanner:
+  enabled: true
+  name: vuln-scanner
+  image: vuln-scanner
+  schedule: "0 */6 * * *"  # Every 6 hours
+  targets: "10.0.0.0/24"
+  ports: "1-1000"
+  resources:
+    limits: { memory: "1Gi", cpu: "2" }
+    requests: { memory: "512Mi", cpu: "1" }
+
+# ============================================================
+# Module 4: Threat Intelligence
+# ============================================================
+threatIntelligence:
+  enabled: true
+  name: threat-intel
+  image: threat-intel
+  replicas: 1
+  stixFeeds:
+    - "https://otx.alienvault.com"
+    - "https://threatfox.abuse.ch"
+  pollIntervalMinutes: 60
+  resources:
+    limits: { memory: "1Gi", cpu: "1" }
+    requests: { memory: "512Mi", cpu: "500m" }
+
+# ============================================================
+# Module 5: SOAR Incident Response
+# ============================================================
+soar:
+  enabled: true
+  orchestrator:
+    name: soar-orchestrator
+    image: soar-orchestrator
+    replicas: 2
+    port: 8200
+    resources:
+      limits: { memory: "1Gi", cpu: "1" }
+      requests: { memory: "512Mi", cpu: "500m" }
+
+# ============================================================
+# Module 6: Digital Forensics
+# ============================================================
+forensics:
+  enabled: true
+  name: forensics-engine
+  image: forensics-analyzer
+  replicas: 1
+  storage:
+    size: 10Ti
+    storageClass: standard
+  resources:
+    limits: { memory: "8Gi", cpu: "4" }
+    requests: { memory: "4Gi", cpu: "2" }
+
+# ============================================================
+# API Gateway & Frontend
+# ============================================================
+apiGateway:
+  enabled: true
+  name: api-gateway
+  image: api-gateway
+  replicas: 3
+  port: 8000
+  extraEnv: []
+  # extraEnv:
+  #   - name: DATABASE_URL
+  #     value: "postgresql://user:pass@host:5432/sentinel"
+  #   - name: KAFKA_BROKERS
+  #     value: "broker1:9092,broker2:9092"
+  resources:
+    limits: { memory: "2Gi", cpu: "2" }
+    requests: { memory: "1Gi", cpu: "1" }
+
+dashboard:
+  enabled: true
+  name: sentinel-dashboard
+  image: dashboard
+  replicas: 2
+  port: 80
+  serviceType: LoadBalancer
+  resources:
+    limits: { memory: "512Mi", cpu: "500m" }
+    requests: { memory: "256Mi", cpu: "250m" }
+
+# ============================================================
+# Ingress
+# ============================================================
+ingress:
+  enabled: true
+  host: sentinel.platform.local
+  tls:
+    enabled: true
+    secretName: sentinel-tls
+
+# ============================================================
+# Infrastructure — Managed Infrastructure (Bitnami/Helm deps)
+# ============================================================
+postgresql:
+  enabled: true
+  auth:
+    database: sentinel
+    username: sentinel
+    password: sentinel123
+  primary:
+    persistence:
+      size: 100Gi
+    resources:
+      limits: { memory: "2Gi", cpu: "1" }
+
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: sentinel123
+  master:
+    resources:
+      limits: { memory: "2Gi", cpu: "1" }
+
+elasticsearch:
+  enabled: true
+  replicas: 3
+  resources:
+    limits: { memory: "4Gi", cpu: "2" }
+
+kafka:
+  enabled: true
+  replicas: 3
+  resources:
+    limits: { memory: "2Gi", cpu: "1" }
+  zookeeper:
+    resources:
+      limits: { memory: "1Gi", cpu: "500m" }
+
+monitoring:
+  enabled: true
+  prometheus:
+    resources:
+      limits: { memory: "2Gi", cpu: "1" }
+  grafana:
+    enabled: true
+    adminPassword: sentinel
+    resources:
+      limits: { memory: "1Gi", cpu: "500m" }
+
+# ============================================================
+# Secrets (override with Vault/SealedSecrets in production)
+# ============================================================
+secrets:
+  dbPassword: sentinel123
+  jwtSecret: sentinel-platform-jwt-secret-2026
+  apiKey: sentinel-api-key-2026
+  redisPassword: sentinel123

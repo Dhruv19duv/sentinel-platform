@@ -1,0 +1,72 @@
+{{- /* Network Sniffer DaemonSet — runs on every node */ -}}
+{{- if .Values.networkDetection.sniffer.daemonSet }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "sentinel.fullname" . }}-sniffer
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "network-sniffer" "module" "network-detection" | merge .) | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-sniffer
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-sniffer
+    spec:
+      hostNetwork: true
+      containers:
+      - name: sniffer
+        image: {{ include "sentinel.image" (dict "image" .Values.networkDetection.sniffer.image | merge .) }}
+        args:
+        - "--interface"
+        - {{ .Values.networkDetection.sniffer.interface | quote }}
+        {{- if .Values.networkDetection.sniffer.mlDetection }}
+        - "--ml-detection"
+        - "--anomaly-server"
+        - {{ .Values.networkDetection.sniffer.anomalyServer | quote }}
+        {{- end }}
+        securityContext:
+          capabilities:
+            add: ["NET_RAW", "NET_ADMIN", "SYS_ADMIN"]
+        resources:
+          {{- toYaml .Values.networkDetection.sniffer.resources | nindent 10 }}
+        volumeMounts:
+        - name: pcap-storage
+          mountPath: /data/pcap
+      volumes:
+      - name: pcap-storage
+        hostPath:
+          path: /data/sentinel/pcap
+          type: DirectoryOrCreate
+---
+{{- end }}
+
+{{- /* IDS Engine Deployment */ -}}
+{{- if .Values.networkDetection.idsEngine }}{{ if .Values.networkDetection.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-ids
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "ids-engine" "module" "network-detection" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.networkDetection.idsEngine.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-ids
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-ids
+    spec:
+      containers:
+      - name: ids
+        image: {{ include "sentinel.image" (dict "image" .Values.networkDetection.idsEngine.image | merge .) }}
+        ports:
+        - containerPort: 8080
+        resources:
+          {{- toYaml .Values.networkDetection.idsEngine.resources | nindent 10 }}
+---
+{{- end }}{{ end }}

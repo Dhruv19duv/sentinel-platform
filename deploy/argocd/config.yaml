@@ -1,0 +1,12 @@
+exclude:
+  - sentinel-system
+  - cert-manager
+  - monitoring
+
+resourceExclusions: |
+  - apiGroups:
+      - argoproj.io
+    kinds:
+      - Rollout
+      - Experiment
+      - AnalysisRun

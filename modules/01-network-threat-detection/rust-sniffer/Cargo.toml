@@ -1,0 +1,31 @@
+[package]
+name = "sentinel-sniffer"
+version = "1.0.0"
+edition = "2021"
+description = "SENTINEL Network Threat Detection - High-performance packet sniffer"
+
+[[bin]]
+name = "sentinel-sniffer"
+path = "src/main.rs"
+
+[package.metadata.build]
+# Windows build requirement: Install Npcap SDK from https://npcap.com/#download
+# Or use WSL (Ubuntu/Debian): apt install libpcap-dev
+# Or use MSYS2: pacman -S mingw-w64-x86_64-pcap
+
+[dependencies]
+pcap = "2.0"
+pnet = "0.34"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+log = "0.4"
+env_logger = "0.10"
+dashmap = "5"
+aho-corasick = "1"
+byteorder = "1"
+crossbeam-channel = "0.5"
+libc = "0.2"

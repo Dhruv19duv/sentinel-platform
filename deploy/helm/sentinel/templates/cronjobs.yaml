@@ -1,0 +1,90 @@
+{{- /* Vulnerability Scanner CronJob */ -}}
+{{- if .Values.vulnerabilityScanner.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "sentinel.fullname" . }}-vulnscan
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "vuln-scanner" "module" "vulnerability" | merge .) | nindent 4 }}
+spec:
+  schedule: {{ .Values.vulnerabilityScanner.schedule | quote }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: {{ include "sentinel.fullname" . }}-vulnscan
+        spec:
+          containers:
+          - name: scanner
+            image: {{ include "sentinel.image" (dict "image" .Values.vulnerabilityScanner.image | merge .) }}
+            args:
+            - "--target"
+            - {{ .Values.vulnerabilityScanner.targets | quote }}
+            - "--ports"
+            - {{ .Values.vulnerabilityScanner.ports | quote }}
+            resources:
+              {{- toYaml .Values.vulnerabilityScanner.resources | nindent 14 }}
+          restartPolicy: OnFailure
+---
+{{- end }}
+
+{{- /* Stream Processor Deployment */ -}}
+{{- if .Values.siem.streamProcessor.enabled }}{{ if .Values.siem.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-stream
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "stream-processor" "module" "siem" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.siem.streamProcessor.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-stream
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-stream
+    spec:
+      containers:
+      - name: processor
+        image: {{ include "sentinel.image" (dict "image" .Values.siem.streamProcessor.image | merge .) }}
+        env:
+        - name: BOOTSTRAP_SERVERS
+          value: "{{ .Release.Name }}-kafka:9092"
+        resources:
+          {{- toYaml .Values.siem.streamProcessor.resources | nindent 10 }}
+---
+{{- end }}{{ end }}
+
+{{- /* Threat Intelligence Deployment */ -}}
+{{- if .Values.threatIntelligence.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sentinel.fullname" . }}-threatintel
+  labels:
+    {{- include "sentinel.moduleLabels" (dict "component" "threat-intel" "module" "threat-intelligence" | merge .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.threatIntelligence.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "sentinel.fullname" . }}-threatintel
+  template:
+    metadata:
+      labels:
+        app: {{ include "sentinel.fullname" . }}-threatintel
+    spec:
+      containers:
+      - name: collector
+        image: {{ include "sentinel.image" (dict "image" .Values.threatIntelligence.image | merge .) }}
+        env:
+        - name: STIX_FEED_URLS
+          value: {{ join "," .Values.threatIntelligence.stixFeeds | quote }}
+        - name: POLL_INTERVAL_MINUTES
+          value: {{ .Values.threatIntelligence.pollIntervalMinutes | quote }}
+        resources:
+          {{- toYaml .Values.threatIntelligence.resources | nindent 10 }}
+---
+{{- end }}

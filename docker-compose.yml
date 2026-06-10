@@ -1,0 +1,331 @@
+version: '3.8'
+
+networks:
+  sentinel-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  postgres-data:
+  elasticsearch-data:
+  redis-data:
+  minio-data:
+  kafka-data:
+  evidence-data:
+  grafana-data:
+  prometheus-data:
+  ml-models:
+
+services:
+  api-gateway:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://sentinel:sentinel@postgres:5432/sentinel
+      - REDIS_URL=redis://redis:6379/0
+      - ELASTICSEARCH_HOST=elasticsearch
+      - KAFKA_BROKERS=kafka:9092
+      - SENTINEL_ML_HOST=ml-engine
+      - SENTINEL_ML_PORT=8001
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - sentinel-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - sentinel-net
+
+  ml-engine:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.ml
+    ports:
+      - "8001:8001"
+    environment:
+      - SENTINEL_ML_PORT=8001
+      - SENTINEL_ML_HOST=0.0.0.0
+      - LOG_LEVEL=info
+    volumes:
+      - ml-models:/app/models
+    networks:
+      - sentinel-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sentinel
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: sentinel
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - sentinel-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - sentinel-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  elasticsearch:
+    image: elasticsearch:8.11.0
+    environment:
+      - cluster.name=sentinel-cluster
+      - node.name=sentinel-node
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks:
+      - sentinel-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9200/_cluster/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - sentinel-net
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - sentinel-net
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: sentinel
+      MINIO_ROOT_PASSWORD: sentinel123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    networks:
+      - sentinel-net
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./deploy/docker/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - sentinel-net
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      - GF_SECURITY_ADMIN_USER=sentinel
+      - GF_SECURITY_ADMIN_PASSWORD=sentinel
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - sentinel-net
+
+  # ============================================================
+  # Module 1: Network Sniffer (Rust)
+  # ============================================================
+  network-sniffer:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.rust
+      args:
+        RUST_MODULE: modules/01-network-threat-detection/rust-sniffer
+        BINARY_NAME: network-sniffer
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+      - SYS_ADMIN
+    environment:
+      - ML_DETECTION=true
+      - ANOMALY_SERVER=http://ml-engine:8001
+    depends_on:
+      - ml-engine
+    networks:
+      - sentinel-net
+    profiles:
+      - full
+
+  # ============================================================
+  # Module 2: SIEM Ingestor (Go)
+  # ============================================================
+  siem-ingestor:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.go
+      args:
+        GO_MODULE: modules/02-siem-ai-log-intelligence/go-ingestor
+        BINARY_NAME: siem-ingestor
+    ports:
+      - "8100:8100"
+    environment:
+      - PORT=8100
+      - KAFKA_BROKERS=kafka:9092
+      - WORKERS=4
+    depends_on:
+      kafka:
+        condition: service_started
+    networks:
+      - sentinel-net
+
+  # ============================================================
+  # Module 3: Vulnerability Scanner (Rust)
+  # ============================================================
+  vuln-scanner:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.rust
+      args:
+        RUST_MODULE: modules/03-vulnerability-scanner/rust-scanner
+        BINARY_NAME: vuln-scanner
+    environment:
+      - TARGETS=10.0.0.0/24
+      - PORTS=1-1000
+    networks:
+      - sentinel-net
+    profiles:
+      - full
+
+  # ============================================================
+  # Module 4: Threat Intelligence (Node.js)
+  # ============================================================
+  threat-intel:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.node
+      args:
+        NODE_MODULE: modules/04-threat-intelligence/nodejs-feeds
+    environment:
+      - STIX_FEED_URLS=https://otx.alienvault.com,https://threatfox.abuse.ch
+      - POLL_INTERVAL_MINUTES=60
+    networks:
+      - sentinel-net
+
+  # ============================================================
+  # Module 5: SOAR Orchestrator (Go) — optional
+  # ============================================================
+  soar-orchestrator:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.go
+      args:
+        GO_MODULE: modules/05-soar-incident-response/go-orchestrator
+        BINARY_NAME: soar-orchestrator
+    ports:
+      - "8200:8200"
+    environment:
+      - PORT=8200
+    depends_on:
+      - redis
+    networks:
+      - sentinel-net
+
+  # ============================================================
+  # Module 6: Forensics Analyzer (Python)
+  # ============================================================
+  forensics-analyzer:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        PYTHON_MODULE: modules/06-digital-forensics/python-analyzer
+        SERVICE_NAME: forensics-analyzer
+    volumes:
+      - evidence-data:/data/evidence
+    networks:
+      - sentinel-net
+    profiles:
+      - full
+
+  # ============================================================
+  # Reverse Proxy
+  # ============================================================
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/docker/nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - api-gateway
+      - frontend
+    networks:
+      - sentinel-net

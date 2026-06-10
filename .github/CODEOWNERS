@@ -1,0 +1,44 @@
+# SENTINEL Platform — CODEOWNERS
+# Defines who owns which files in the repository
+
+# Default owners for everything
+* @sentinel-platform/maintainers
+
+# Core infrastructure
+/deploy/helm/ @sentinel-platform/infra-team
+/deploy/terraform/ @sentinel-platform/infra-team
+/deploy/argocd/ @sentinel-platform/infra-team
+/.github/workflows/ @sentinel-platform/infra-team
+
+# Module 1: Network Threat Detection
+/modules/01-network-threat-detection/rust-sniffer/ @sentinel-platform/network-team
+/modules/01-network-threat-detection/cpp-ids/ @sentinel-platform/network-team
+/modules/01-network-threat-detection/python-ml/ @sentinel-platform/ml-team
+
+# Module 2: SIEM + AI Log Intelligence
+/modules/02-siem-ai-log-intelligence/go-ingestor/ @sentinel-platform/siem-team
+/modules/02-siem-ai-log-intelligence/java-analytics/ @sentinel-platform/siem-team
+/modules/02-siem-ai-log-intelligence/python-ml/ @sentinel-platform/ml-team
+
+# Module 3: Vulnerability Scanner
+/modules/03-vulnerability-scanner/ @sentinel-platform/security-team
+
+# Module 4: Threat Intelligence
+/modules/04-threat-intelligence/ @sentinel-platform/threat-intel-team
+
+# Module 5: SOAR Incident Response
+/modules/05-soar-incident-response/ @sentinel-platform/soar-team
+
+# Module 6: Digital Forensics
+/modules/06-digital-forensics/ @sentinel-platform/forensics-team
+
+# Web Dashboard
+/web/frontend/ @sentinel-platform/frontend-team
+/web/backend/ @sentinel-platform/backend-team
+
+# Documentation
+/docs/ @sentinel-platform/docs-team
+/README.md @sentinel-platform/docs-team
+
+# Security
+/SECURITY.md @sentinel-platform/security-team

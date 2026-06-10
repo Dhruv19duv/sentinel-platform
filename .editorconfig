@@ -1,0 +1,55 @@
+# Editor configuration for SENTINEL Platform
+# https://editorconfig.org
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Python
+[*.py]
+indent_size = 4
+max_line_length = 100
+
+# Rust
+[*.rs]
+indent_size = 4
+max_line_length = 100
+
+# Go
+[*.go]
+indent_size = 1
+tab_width = 8
+
+# JavaScript / TypeScript
+[*.{js,jsx,ts,tsx,json}]
+indent_size = 2
+
+# YAML
+[*.{yml,yaml}]
+indent_size = 2
+
+# Markdown
+[*.md]
+trim_trailing_whitespace = false
+
+# Shell scripts
+[*.{sh,bash,zsh}]
+indent_size = 4
+
+# Makefile
+[Makefile]
+indent_style = tab
+
+# Dockerfile
+[Dockerfile*]
+indent_size = 4
+
+# C / C++
+[*.{c,cpp,h,hpp}]
+indent_size = 4

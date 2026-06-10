@@ -1,0 +1,217 @@
+# SENTINEL Platform — CI/CD Pipeline
+# Builds, tests, and validates all 6 modules across 7 languages.
+# Triggers on push/PR to main and daily schedule.
+
+name: SENTINEL CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * *'  # Daily 6 AM build
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # ============================================================
+  # 1. Python — Lint & Test (Modules: 1, 3, 4, 6)
+  # ============================================================
+  python-tests:
+    name: Python Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+        module: [
+          "modules/01-network-threat-detection/python-ml",
+          "modules/03-vulnerability-scanner/python-reporter",
+          "modules/04-threat-intelligence/python-darkweb",
+          "modules/06-digital-forensics/python-analyzer",
+          "web/backend"
+        ]
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+    - name: Install dependencies
+      working-directory: ${{ matrix.module }}
+      run: |
+        python -m pip install --upgrade pip
+        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+        pip install pytest pytest-cov flake8
+    - name: Lint with flake8
+      working-directory: ${{ matrix.module }}
+      run: |
+        flake8 src/ --count --max-complexity=10 --max-line-length=100 --statistics
+    - name: Test with pytest
+      working-directory: ${{ matrix.module }}
+      run: |
+        if [ -d tests ]; then
+          pytest tests/ -v --cov=src/ --cov-report=term-missing
+        else
+          python -m py_compile src/*.py && echo "✅ All files compile"
+        fi
+
+  # ============================================================
+  # 2. Rust — Build & Test (Modules: 1, 3)
+  # ============================================================
+  rust-build:
+    name: Rust Build (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module:
+          - "modules/01-network-threat-detection/rust-sniffer"
+          - "modules/03-vulnerability-scanner/rust-scanner"
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - name: Install dependencies (sniffer)
+      if: matrix.module == 'modules/01-network-threat-detection/rust-sniffer'
+      run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+    - name: Check format
+      working-directory: ${{ matrix.module }}
+      run: cargo fmt --check
+    - name: Lint with Clippy
+      working-directory: ${{ matrix.module }}
+      run: cargo clippy -- -D warnings
+    - name: Build
+      working-directory: ${{ matrix.module }}
+      run: cargo build --release
+    - name: Run tests
+      working-directory: ${{ matrix.module }}
+      run: cargo test
+
+  # ============================================================
+  # 3. Go — Build & Test (Modules: 2, 5)
+  # ============================================================
+  go-build:
+    name: Go Build (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module:
+          - "modules/02-siem-ai-log-intelligence/go-ingestor"
+          - "modules/05-soar-incident-response/go-orchestrator"
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.22'
+        cache: true
+    - name: Build
+      working-directory: ${{ matrix.module }}
+      run: go build ./cmd/...
+    - name: Vet
+      working-directory: ${{ matrix.module }}
+      run: go vet ./cmd/...
+
+  # ============================================================
+  # 4. React Frontend — Build
+  # ============================================================
+  frontend-build:
+    name: React Frontend Build
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+        cache-dependency-path: web/frontend/package-lock.json
+    - name: Install dependencies
+      working-directory: web/frontend
+      run: npm ci
+    - name: TypeScript check
+      working-directory: web/frontend
+      run: npx tsc --noEmit
+    - name: Build
+      working-directory: web/frontend
+      run: npm run build
+
+  # ============================================================
+  # 5. Docker Image Build
+  # ============================================================
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - api-gateway
+          - frontend
+          - ml-engine
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    - name: Build ${{ matrix.service }}
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        file: deploy/docker/Dockerfile.${{ matrix.service }}
+        push: false
+        tags: sentinel/${{ matrix.service }}:latest
+
+  # ============================================================
+  # 6. Security Scan
+  # ============================================================
+  security-scan:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Trivy vulnerability scan
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+    - name: Upload Trivy results to GitHub
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: 'trivy-results.sarif'
+
+  # ============================================================
+  # 7. Dependency Audit
+  # ============================================================
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Python safety check
+      run: |
+        pip install safety
+        safety check --full-report
+      continue-on-error: true
+    - name: npm audit
+      working-directory: web/frontend
+      run: npm audit --audit-level=high
+      continue-on-error: true
+
+  # ============================================================
+  # 8. Notify on Failure
+  # ============================================================
+  notify:
+    needs: [python-tests, rust-build, go-build, frontend-build, docker-build]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+    - name: Send notification
+      run: |
+        echo "❌ SENTINEL CI/CD Pipeline Failed"
+        echo "Check: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"

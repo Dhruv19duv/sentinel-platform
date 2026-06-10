@@ -1,0 +1,91 @@
+---
+name: Bug Report
+description: Report a bug to help us improve SENTINEL
+title: '[BUG] '
+labels: [bug, triage]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Thank you for helping improve SENTINEL!
+        Before submitting, please check if this bug has already been reported.
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      description: Which module is affected?
+      options:
+        - Network Threat Detection (Module 1)
+        - SIEM + AI Log Intelligence (Module 2)
+        - Vulnerability Scanner (Module 3)
+        - Threat Intelligence (Module 4)
+        - SOAR Incident Response (Module 5)
+        - Digital Forensics (Module 6)
+        - Web Dashboard / API Gateway
+        - Infrastructure / Deployment
+        - Documentation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - 🔴 Critical (security issue, data loss, service down)
+        - 🟡 High (major feature broken)
+        - 🟢 Medium (feature partially broken)
+        - 🔵 Low (cosmetic, minor issue)
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear and concise description of the bug
+      placeholder: What happened? What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: How can we reproduce this issue?
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: What environment were you running?
+      placeholder: |
+        - OS: Ubuntu 22.04 / macOS 14 / Windows 11
+        - Deployment: Local / Docker / Kubernetes / AWS
+        - Version: v1.0.0 / main / develop
+        - Rust: 1.78 / Go: 1.22 / Python: 3.12
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Output
+      description: Copy and paste any relevant logs or error messages
+      render: shell
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Security Check
+      options:
+        - label: This bug does NOT contain sensitive security information (report via SECURITY.md instead)
+          required: true

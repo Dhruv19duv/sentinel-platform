@@ -1,0 +1,108 @@
+# SENTINEL Platform — .gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# Rust
+target/
+**/target/
+Cargo.lock
+
+# Go
+go/bin/
+*.exe
+*.test
+*.out
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Java
+*.class
+*.jar
+*.war
+target/
+.settings/
+.project
+.classpath
+.gradle/
+build/
+
+# C/C++
+*.o
+*.obj
+*.exe
+*.dll
+*.lib
+*.dylib
+*.so
+*.a
+*.out
+
+# Frontend
+dist/
+build/
+.next/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment
+.env
+.env.local
+.env.production
+.env.development
+*.pem
+*.key
+*.cert
+
+# Data
+data/
+*.pcap
+*.pcapng
+*.dmp
+*.core
+volatility/
+*.vmem
+*.vmdk
+*.raw
+
+# Models
+models/*.pkl
+models/*.joblib
+!models/.gitkeep
+
+# Logs
+logs/
+*.log
+
+# Docker
+docker/volumes/
+
+# Terraform
+terraform/.terraform/
+terraform/terraform.tfstate*
+*.tfvars
+
+# Ansible
+*.retry
+
+# OS
+Thumbs.db
+Desktop.ini

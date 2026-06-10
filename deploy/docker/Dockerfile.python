@@ -1,0 +1,35 @@
+# SENTINEL Python Module — Docker Build
+# Usage: docker build -f deploy/docker/Dockerfile.python \
+#   --build-arg PYTHON_MODULE=modules/03-vulnerability-scanner/python-reporter \
+#   --build-arg SERVICE_NAME=vuln-reporter \
+#   -t sentinel/vuln-reporter .
+
+FROM python:3.12-slim
+
+ARG PYTHON_MODULE
+ARG SERVICE_NAME
+
+LABEL service=${SERVICE_NAME}
+LABEL module=${PYTHON_MODULE}
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
+COPY ${PYTHON_MODULE}/requirements.txt ./requirements.txt 2>/dev/null || true
+RUN pip install --no-cache-dir -r requirements.txt 2>/dev/null || true
+
+# Copy module source code
+COPY ${PYTHON_MODULE}/src/ ./src/
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+# Run with Python
+CMD ["python", "-m", "src.main"]

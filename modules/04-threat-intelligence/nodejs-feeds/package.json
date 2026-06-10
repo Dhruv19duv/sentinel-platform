@@ -1,0 +1,14 @@
+{
+  "name": "sentinel-threat-intel",
+  "version": "1.0.0",
+  "description": "SENTINEL Threat Intelligence Collector — STIX/TAXII 2.1 IOC feeds",
+  "main": "src/collector.js",
+  "scripts": {
+    "start": "node src/collector.js",
+    "dev": "node --watch src/collector.js"
+  },
+  "dependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
