@@ -213,20 +213,6 @@ kubectl get svc -n sentinel-system
 kubectl logs -n sentinel-system -l app=api-gateway
 ```
 
-### Quick Local Cluster (Kind)
-```bash
-make deploy-kind
-# Or manually:
-bash deploy/scripts/deploy-local.sh kind deploy
-```
-
-### Minikube
-```bash
-make deploy-minikube
-# Or:
-bash deploy/scripts/deploy-local.sh minikube deploy
-```
-
 ---
 
 ## 4. Production Deployment (Terraform)
