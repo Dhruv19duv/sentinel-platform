@@ -18,6 +18,8 @@ test: ## Run all module tests
 	@echo "=== Running Module 6: Digital Forensics ==="
 	cd modules/06-digital-forensics/python-analyzer && python -m pytest tests/ -v --tb=short -q || true
 
+build: frontend-build ## Build frontend for production (alias for frontend-build)
+
 test-all: test ## Run all module tests
 
 frontend-setup: ## Install frontend dependencies

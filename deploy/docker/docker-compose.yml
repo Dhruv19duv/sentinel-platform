@@ -1,0 +1,58 @@
+version: "3.9"
+
+services:
+  # ── API Gateway ──────────────────────────────────────────
+  api-gateway:
+    build:
+      context: ../../web/backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - SENTINEL_API_PORT=8000
+      - SENTINEL_DB_URL=sqlite:///data/sentinel.db
+    volumes:
+      - sentinel_data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - sentinel_net
+
+  # ── Frontend Dashboard ───────────────────────────────────
+  frontend:
+    build:
+      context: ../../web/frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+      - VITE_WS_URL=ws://localhost:8000/ws
+    depends_on:
+      - api-gateway
+    networks:
+      - sentinel_net
+
+  # ── Module 1: Network Threat Detection ──────────────────
+  network-detection:
+    build:
+      context: ../../modules/01-network-threat-detection
+      dockerfile: Dockerfile
+    ports:
+      - "8100:8100"
+    environment:
+      - SENTINEL_API_URL=http://api-gateway:8000
+    depends_on:
+      - api-gateway
+    networks:
+      - sentinel_net
+
+networks:
+  sentinel_net:
+    driver: bridge
+
+volumes:
+  sentinel_data:
