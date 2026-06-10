@@ -185,22 +185,32 @@ python -m src.analyzer --input /data/evidence --output report.html
 - Helm 3.12+
 - Ingress controller (nginx-ingress recommended)
 
-### Install
+### Deploy to Kind/Minikube (Local Dev)
 ```bash
-# Add Helm repo
-helm repo add sentinel https://charts.sentinel-platform.io
+# Deploy to local Kind cluster
+make deploy-kind
 
-# Install SENTINEL
-helm install sentinel deploy/helm/sentinel \
-  --namespace sentinel-system \
-  --create-namespace \
-  --set global.environment=production \
-  --set postgres.enabled=true \
-  --set elasticsearch.enabled=true \
-  --set kafka.enabled=true
+# Or deploy to Minikube
+make deploy-minikube
 
-# Check status
+# Or manually using deploy script:
+bash deploy/scripts/deploy-local.sh kind deploy
+```
+
+### Helm Chart (Coming Soon)
+The Helm chart skeleton is at `deploy/helm/sentinel/`. Full chart with all 6 module deployments, PostgreSQL, Elasticsearch, and Kafka is in progress.
+
+```bash
+# Preview the chart (once populated)
+helm lint deploy/helm/sentinel
+helm template sentinel-test deploy/helm/sentinel --namespace sentinel-system
+```
+
+### Check Status
+```bash
 kubectl get pods -n sentinel-system -w
+kubectl get svc -n sentinel-system
+kubectl logs -n sentinel-system -l app=api-gateway
 ```
 
 ### Quick Local Cluster (Kind)
@@ -351,9 +361,8 @@ export REACT_PORT=3001
 ```
 
 ### Getting Help
-- **Issues**: https://github.com/sentinel-platform/sentinel/issues
-- **Docs**: https://docs.sentinel-platform.io
-- **Community**: https://discord.gg/sentinel-sec
+- **Issues**: Open an issue in the project repository
+- **Docs**: See `docs/` directory for detailed documentation
 
 ---
 
