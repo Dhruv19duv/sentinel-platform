@@ -1,0 +1,104 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+# ============================================================
+# SENTINEL Platform — Python Tooling Configuration
+# ============================================================
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["modules", "web/backend"]
+exclude = [
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.git",
+    "**/.venv",
+    "**/venv",
+    "**/env",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "W",   # pycodestyle warnings
+    "I",   # isort
+    "N",   # pep8-naming
+    "UP",  # pyupgrade
+    "S",   # bandit (security)
+    "B",   # flake8-bugbear
+    "A",   # flake8-builtins
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "T20", # flake8-print
+    "RUF", # ruff-specific
+]
+ignore = [
+    "E501",  # line too long (handled by formatter)
+    "S101",  # allow assert (used in tests)
+    "S404",  # allow subprocess (needed for system tools)
+    "S603",  # allow subprocess_with_shell
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "T20"]
+"**/__init__.py" = ["F401"]
+
+# ============================================================
+# Pytest Configuration
+# ============================================================
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+testpaths = [
+    "modules/01-network-threat-detection/python-ml/tests",
+]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short --no-header"
+
+# ============================================================
+# Coverage Configuration
+# ============================================================
+
+[tool.coverage.run]
+source = [
+    "modules/01-network-threat-detection/python-ml/src",
+    "modules/03-vulnerability-scanner/python-reporter/src",
+    "modules/04-threat-intelligence/python-darkweb/src",
+    "modules/06-digital-forensics/python-analyzer/src",
+    "web/backend/src",
+]
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+    "*/.venv/*",
+    "*/venv/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 70
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+    "def __repr__",
+    "def __str__",
+]
+
+# ============================================================
+# Bandit (Security Linter)
+# ============================================================
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "venv", "node_modules"]
+skips = ["B101", "B404", "B603"]

@@ -93,12 +93,12 @@ jobs:
         id: dockerfile
         run: |
           case "${{ matrix.service }}" in
-            api-gateway) echo "file=deploy/docker/Dockerfile.api" ;;
-            frontend) echo "file=deploy/docker/Dockerfile.frontend" ;;
-            ml-engine) echo "file=deploy/docker/Dockerfile.ml" ;;
-            siem-ingestor) echo "file=deploy/docker/Dockerfile.go" ;;
-            soar-orchestrator) echo "file=deploy/docker/Dockerfile.go" ;;
-          esac >> $GITHUB_OUTPUT
+            api-gateway) echo "file=deploy/docker/Dockerfile.api" >> $GITHUB_OUTPUT ;;
+            frontend) echo "file=deploy/docker/Dockerfile.frontend" >> $GITHUB_OUTPUT ;;
+            ml-engine) echo "file=deploy/docker/Dockerfile.ml" >> $GITHUB_OUTPUT ;;
+            siem-ingestor) echo "file=deploy/docker/Dockerfile.go" >> $GITHUB_OUTPUT ;;
+            soar-orchestrator) echo "file=deploy/docker/Dockerfile.go" >> $GITHUB_OUTPUT ;;
+          esac
 
       - name: Build and push
         uses: docker/build-push-action@v5
@@ -119,7 +119,7 @@ jobs:
   deploy:
     name: ArgoCD Sync
     needs: [environment, build]
-    if: always() && !cancelled()
+    if: ${{ !cancelled() && (success() || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

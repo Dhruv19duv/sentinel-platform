@@ -1,45 +1,82 @@
 # SENTINEL Platform — .gitignore
+# Comprehensive ignore rules for 7 programming languages and tools
 
+# ============================================================
 # Python
+# ============================================================
 __pycache__/
 *.py[cod]
+*.pyo
 *.egg-info/
+*.egg
 dist/
 build/
-*.egg
 .venv/
 venv/
 env/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.whl
 
+# ============================================================
 # Rust
+# ============================================================
 target/
 **/target/
 Cargo.lock
 
+# ============================================================
 # Go
+# ============================================================
 go/bin/
+go/pkg/
 *.exe
 *.test
 *.out
+vendor/
+go.work
 
-# Node
+# ============================================================
+# Node.js / JavaScript / TypeScript
+# ============================================================
 node_modules/
+.npm/
+.pnpm/
+.pnpm-store
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+.next/
+dist/
+build/
+*.tsbuildinfo
 
-# Java
+# ============================================================
+# Java / JVM
+# ============================================================
 *.class
 *.jar
 *.war
+*.ear
+*.nar
 target/
 .settings/
 .project
 .classpath
 .gradle/
 build/
+*.iml
+.idea/
+out/
 
-# C/C++
+# ============================================================
+# C / C++
+# ============================================================
 *.o
 *.obj
 *.exe
@@ -49,60 +86,134 @@ build/
 *.so
 *.a
 *.out
+*.obj
+*.exp
+*.pdb
+*.ilk
+*.sbr
 
-# Frontend
-dist/
-build/
-.next/
+# ============================================================
+# C# / .NET
+# ============================================================
+bin/
+obj/
+*.user
+*.suo
+*.cache
 
-# IDE
+# ============================================================
+# TypeScript (additional)
+# ============================================================
+*.tsbuildinfo
+.eslintcache
+
+# ============================================================
+# IDE / Editor
+# ============================================================
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 .DS_Store
+Thumbs.db
+Desktop.ini
+*.sublime-project
+*.sublime-workspace
 
-# Environment
+# ============================================================
+# Environment / Secrets
+# ============================================================
 .env
 .env.local
 .env.production
 .env.development
+.env.staging
 *.pem
 *.key
 *.cert
+*.jks
+*.pkcs12
+.openssl/
 
-# Data
+# ============================================================
+# Terraform
+# ============================================================
+**/.terraform/
+**/terraform.tfstate
+**/terraform.tfstate.backup
+**/terraform.tfstate.lock.info
+*.tfvars
+
+# BUT keep Terraform environment tfvars files (they define env configs)
+!deploy/terraform/environments/*.tfvars
+
+# ============================================================
+# Ansible
+# ============================================================
+*.retry
+ansible/roles/**/files/
+ansible/roles/**/vars/
+
+# ============================================================
+# Docker
+# ============================================================
+docker/volumes/
+
+# ============================================================
+# Kubernetes
+# ============================================================
+kubeconfig*
+*.kubeconfig
+
+# ============================================================
+# Data / Forensics (large binary artifacts)
+# ============================================================
 data/
 *.pcap
 *.pcapng
 *.dmp
 *.core
-volatility/
 *.vmem
 *.vmdk
 *.raw
+volatility/
 
-# Models
+# ============================================================
+# ML Models (generated artifacts)
+# ============================================================
 models/*.pkl
 models/*.joblib
+models/*.h5
+models/*.pb
+models/*.onnx
 !models/.gitkeep
 
+# ============================================================
 # Logs
+# ============================================================
 logs/
 *.log
+*.audit
 
-# Docker
-docker/volumes/
-
-# Terraform
-terraform/.terraform/
-terraform/terraform.tfstate*
-*.tfvars
-
-# Ansible
-*.retry
-
-# OS
+# ============================================================
+# System
+# ============================================================
+*.swp
+*.swo
+*~
+.*.sw?
+.DS_Store
+.directory
 Thumbs.db
 Desktop.ini
+ehthumbs.db
+
+# ============================================================
+# Tools
+# ============================================================
+.tool-versions
+.direnv/
+.envrc
+*.sops
+secrets/

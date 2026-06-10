@@ -1,0 +1,14 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability
+    url: https://github.com/yourorg/sentinel/security/advisories/new
+    about: Please report security vulnerabilities via GitHub Security Advisories or email security@sentinel-platform.io
+  - name: Documentation
+    url: https://github.com/yourorg/sentinel/tree/main/docs
+    about: Check our documentation for answers to common questions
+  - name: Discussions
+    url: https://github.com/yourorg/sentinel/discussions
+    about: Ask questions and discuss features with the community
+  - name: Contributing
+    url: https://github.com/yourorg/sentinel/blob/main/CONTRIBUTING.md
+    about: Read our contribution guidelines before submitting
