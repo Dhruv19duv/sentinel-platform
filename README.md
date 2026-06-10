@@ -57,7 +57,7 @@
 
 ```bash
 # Clone & build
-git clone https://github.com/yourorg/sentinel.git
+git clone https://github.com/Dhruv19duv/sentinel-platform.git
 cd sentinel
 
 # Build all modules
@@ -121,7 +121,7 @@ SENTINEL is a cybersecurity platform — security is our highest priority.
 ## 🤝 Contributing
 
 For security researchers, government auditors, and enterprise partners.  
-Contact: security@sentinel-platform.io
+Contact: [@Dhruv19duv](https://github.com/Dhruv19duv) on GitHub
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for:
 - Development workflow and branch strategy
@@ -141,4 +141,4 @@ See [ROADMAP.md](ROADMAP.md) for our 4-phase vision:
 
 MIT License — See [LICENSE](LICENSE) for full text.
 
-Government and academic partnerships available. Contact: security@sentinel-platform.io
+Built by [@Dhruv19duv](https://github.com/Dhruv19duv) — open source under MIT License
