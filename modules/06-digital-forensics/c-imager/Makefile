@@ -1,31 +1,29 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -O2 -std=c11
+CFLAGS = -Wall -Wextra -O2 -D_GNU_SOURCE
 LDFLAGS = -lssl -lcrypto
-TARGET = sentinel-imager
-SRCDIR = src
-OBJDIR = obj
+TARGET = imager
+SRC = src/imager.c
 
-SRCS = $(wildcard $(SRCDIR)/*.c)
-OBJS = $(patsubst $(SRCDIR)/%.c, $(OBJDIR)/%.o, $(SRCS))
-
-.PHONY: all clean run
+.PHONY: all clean
 
 all: $(TARGET)
 
-$(OBJDIR):
-	mkdir -p $(OBJDIR)
-
-$(OBJDIR)/%.o: $(SRCDIR)/%.c | $(OBJDIR)
-	$(CC) $(CFLAGS) -c $< -o $@
-
-$(TARGET): $(OBJS)
-	$(CC) $(OBJS) -o $(TARGET) $(LDFLAGS)
-
-run: $(TARGET)
-	./$(TARGET)
+$(TARGET): $(SRC)
+	$(CC) $(CFLAGS) -o $(TARGET) $(SRC) $(LDFLAGS)
+	strip $(TARGET)
+	@echo "  Built: $(TARGET)"
 
 clean:
-	rm -rf $(OBJDIR) $(TARGET)
+	rm -f $(TARGET)
+	@echo "  Cleaned"
 
 install: $(TARGET)
-	cp $(TARGET) /usr/local/bin/
+	install -m 755 $(TARGET) /usr/local/bin/
+	@echo "  Installed to /usr/local/bin/$(TARGET)"
+
+test: $(TARGET)
+	@echo "  Testing $(TARGET)..."
+	dd if=/dev/zero bs=1M count=10 of=/tmp/test_source.img 2>/dev/null
+	./$(TARGET) --output /tmp/test_output.bin --source /tmp/test_source.img --verify
+	rm -f /tmp/test_source.img /tmp/test_output.bin
+	@echo "  Test complete"

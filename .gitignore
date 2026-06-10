@@ -197,16 +197,9 @@ logs/
 *.audit
 
 # ============================================================
-# System
+# System (additional OS files not covered above)
 # ============================================================
-*.swp
-*.swo
-*~
-.*.sw?
-.DS_Store
 .directory
-Thumbs.db
-Desktop.ini
 ehthumbs.db
 
 # ============================================================

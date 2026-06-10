@@ -30,8 +30,8 @@ from datetime import datetime
 
 import numpy as np
 
-from ..sniffer.packet_sniffer import CapturedPacket
-from ..config import config
+from sniffer.packet_sniffer import CapturedPacket
+from config import config
 
 logger = logging.getLogger("sentinel.demo")
 

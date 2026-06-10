@@ -1,0 +1,61 @@
+---
+- name: SENTINEL — Isolate Infected Host
+  hosts: "{{ target_host | default('none') }}"
+  gather_facts: yes
+  vars:
+    target_host: "{{ target_host | default('') }}"
+    isolation_level: "{{ isolation_level | default('full') }}"  # full, network, process
+    incident_id: "{{ incident_id | default('unknown') }}"
+
+  tasks:
+    - name: Validate target host
+      ansible.builtin.assert:
+        that:
+          - target_host | length > 0
+        fail_msg: "target_host is required"
+
+    - name: Network isolation — disable all non-essential interfaces
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: no
+      loop:
+        - networking
+        - NetworkManager
+      become: yes
+      when: isolation_level in ['full', 'network']
+      ignore_errors: yes
+
+    - name: Network isolation — add iptables DROP rules
+      ansible.builtin.iptables:
+        policy: DROP
+        chain: "{{ item }}"
+      loop:
+        - INPUT
+        - OUTPUT
+        - FORWARD
+      become: yes
+      when: isolation_level in ['full', 'network']
+
+    - name: Kill suspicious processes
+      ansible.builtin.shell:
+        cmd: |
+          pkill -f "powershell.*-enc" 2>/dev/null || true
+          pkill -f "nc -e" 2>/dev/null || true
+          pkill -f "mimikatz" 2>/dev/null || true
+      become: yes
+      when: isolation_level in ['full', 'process']
+
+    - name: Collect forensic snapshot
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      register: forensic_data
+      loop:
+        - /var/log/syslog
+        - /var/log/auth.log
+      ignore_errors: yes
+      when: isolation_level == 'full'
+
+    - name: Log isolation action
+      ansible.builtin.debug:
+        msg: "ISOLATED {{ target_host }} (level: {{ isolation_level }}) — Incident: {{ incident_id }}"

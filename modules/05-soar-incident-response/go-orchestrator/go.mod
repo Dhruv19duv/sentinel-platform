@@ -1,3 +1,3 @@
-module github.com/sentinel-platform/soar-orchestrator
+module github.com/sentinel/soar-orchestrator
 
-go 1.21
+go 1.22

@@ -30,9 +30,9 @@ from .models import (
     SnifferStatusResponse, DetectionStatsResponse, DashboardMetrics,
     DetectionConfigUpdate, ConfigResponse, HealthResponse,
 )
-from ..sniffer.packet_sniffer import CapturedPacket, get_packet_buffer
-from ..sniffer.feature_extractor import FeatureExtractor
-from ..config import config
+from sniffer.packet_sniffer import CapturedPacket, get_packet_buffer
+from sniffer.feature_extractor import FeatureExtractor
+from config import config
 
 logger = logging.getLogger("sentinel.api")
 

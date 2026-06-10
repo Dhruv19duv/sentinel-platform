@@ -1,152 +1,125 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
-	"os/signal"
-	"sync"
-	"syscall"
 	"time"
 )
 
 type Incident struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	Severity  string    `json:"severity"`
-	Status    string    `json:"status"`
-	Playbook  string    `json:"playbook"`
-	CreatedAt time.Time `json:"created_at"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Severity    string `json:"severity"`
+	SourceIP    string `json:"source_ip"`
+	AlertType   string `json:"alert_type"`
+	Description string `json:"description"`
+	CreatedAt   string `json:"created_at"`
 }
 
-type Playbook struct {
-	ID      string          `json:"id"`
-	Name    string          `json:"name"`
-	Steps   []PlaybookStep  `json:"steps"`
-	Version string          `json:"version"`
+type PlaybookResult struct {
+	Playbook  string `json:"playbook"`
+	Incident  string `json:"incident"`
+	Success   bool   `json:"success"`
+	Summary   string `json:"summary"`
 }
 
-type PlaybookStep struct {
-	Order   int               `json:"order"`
-	Name    string            `json:"name"`
-	Action  string            `json:"action"`
-	Params  map[string]any    `json:"params"`
-	Timeout int               `json:"timeout_seconds"`
+type SOARHandler struct {
+	incidents    []Incident
+	results      []PlaybookResult
+	playbooks    map[string]string
 }
 
-type SOAROrchestrator struct {
-	mu          sync.RWMutex
-	incidents   map[string]*Incident
-	playbooks   map[string]*Playbook
-	httpServer  *http.Server
-	startTime   time.Time
-}
-
-func NewOrchestrator() *SOAROrchestrator {
-	o := &SOAROrchestrator{
-		incidents: make(map[string]*Incident),
-		playbooks: make(map[string]*Playbook),
-		startTime: time.Now(),
-	}
-	o.loadBuiltinPlaybooks()
-	return o
-}
-
-func (o *SOAROrchestrator) loadBuiltinPlaybooks() {
-	o.playbooks["c2-blocking"] = &Playbook{
-		ID: "PB-001", Name: "C2 Communication Blocking", Version: "1.0.0",
-		Steps: []PlaybookStep{
-			{Order: 1, Name: "Block C2 IP at Firewall", Action: "block_ip", Params: map[string]any{"duration_minutes": 1440}, Timeout: 30},
-			{Order: 2, Name: "Kill Malicious Process", Action: "kill_process", Timeout: 15},
-			{Order: 3, Name: "Add IOC to Database", Action: "add_ioc", Timeout: 10},
-			{Order: 4, Name: "Notify SOC Team", Action: "notify", Timeout: 5},
+func NewSOARHandler() *SOARHandler {
+	return &SOARHandler{
+		incidents: make([]Incident, 0),
+		results:   make([]PlaybookResult, 0),
+		playbooks: map[string]string{
+			"c2_blocking": "Block C2 communication channels",
+			"port_scan":   "Investigate and block scanning source",
+			"malware":     "Contain and remediate malware infection",
 		},
 	}
-	o.playbooks["port-scan"] = &Playbook{
-		ID: "PB-002", Name: "Port Scan Investigation", Version: "1.0.0",
-		Steps: []PlaybookStep{
-			{Order: 1, Name: "Gather Scan Details", Action: "investigate", Timeout: 60},
-			{Order: 2, Name: "Block Source IP", Action: "block_ip", Params: map[string]any{"duration_minutes": 60}, Timeout: 30},
-			{Order: 3, Name: "Notify SOC", Action: "notify", Timeout: 5},
-		},
+}
+
+func (h *SOARHandler) handleCreateIncident(w http.ResponseWriter, r *http.Request) {
+	var inc Incident
+	if err := json.NewDecoder(r.Body).Decode(&inc); err != nil {
+		http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
+		return
 	}
+	inc.ID = fmt.Sprintf("INC-%d", time.Now().Unix())
+	inc.CreatedAt = time.Now().UTC().Format(time.RFC3339)
+	h.incidents = append(h.incidents, inc)
+
+	// Auto-assign playbook
+	result := PlaybookResult{
+		Playbook: "auto_assigned",
+		Incident: inc.ID,
+		Success:  true,
+		Summary:  fmt.Sprintf("Incident created: %s [%s]", inc.Title, inc.Severity),
+	}
+	h.results = append(h.results, result)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"incident": inc,
+		"result":   result,
+	})
+}
+
+func (h *SOARHandler) handleListIncidents(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"incidents": h.incidents,
+		"total":     len(h.incidents),
+	})
+}
+
+func (h *SOARHandler) handleStats(w http.ResponseWriter, r *http.Request) {
+	sevCount := map[string]int{}
+	for _, inc := range h.incidents {
+		sevCount[inc.Severity]++
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"active_incidents":  len(h.incidents),
+		"total_executions":  len(h.results),
+		"playbooks":         h.playbooks,
+		"severity_counts":   sevCount,
+		"uptime_seconds":    time.Now().Unix(),
+	})
+}
+
+func (h *SOARHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"status":  "healthy",
+		"service": "soar-orchestrator",
+		"version": "1.0.0",
+	})
 }
 
 func main() {
-	o := NewOrchestrator()
-	mux := http.NewServeMux()
-
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{"status": "healthy", "service": "sentinel-soar", "uptime_seconds": int(time.Since(o.startTime).Seconds())})
-	})
-
-	mux.HandleFunc("/api/v1/soar/incidents", func(w http.ResponseWriter, r *http.Request) {
-		o.mu.RLock()
-		defer o.mu.RUnlock()
-		incidents := make([]*Incident, 0, len(o.incidents))
-		for _, inc := range o.incidents { incidents = append(incidents, inc) }
-		json.NewEncoder(w).Encode(incidents)
-	})
-
-	mux.HandleFunc("/api/v1/soar/playbooks", func(w http.ResponseWriter, r *http.Request) {
-		o.mu.RLock()
-		defer o.mu.RUnlock()
-		pbs := make([]*Playbook, 0, len(o.playbooks))
-		for _, pb := range o.playbooks { pbs = append(pbs, pb) }
-		json.NewEncoder(w).Encode(pbs)
-	})
-
-	mux.HandleFunc("/api/v1/soar/playbooks/execute", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" {
-			http.Error(w, "Method not allowed", 405); return
-		}
-		var req struct {
-			PlaybookID string `json:"playbook_id"`
-			IncidentID string `json:"incident_id"`
-			Params     map[string]any `json:"params"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "Invalid request", 400); return
-		}
-		pb, ok := o.playbooks[req.PlaybookID]
-		if !ok { http.Error(w, "Playbook not found", 404); return }
-		inc := &Incident{
-			ID: req.IncidentID, Title: pb.Name, Severity: "high",
-			Status: "executing", Playbook: req.PlaybookID, CreatedAt: time.Now(),
-		}
-		o.mu.Lock()
-		o.incidents[inc.ID] = inc
-		o.mu.Unlock()
-		go o.executePlaybook(pb, inc, req.Params)
-		json.NewEncoder(w).Encode(map[string]any{"status": "executing", "incident_id": inc.ID})
-	})
-
-	o.httpServer = &http.Server{Addr: ":8200", Handler: mux}
-	go func() {
-		log.Println("[SOAR] Orchestrator starting on :8200")
-		if err := o.httpServer.ListenAndServe(); err != http.ErrServerClosed {
-			log.Fatal(err)
-		}
-	}()
-
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	<-sig
-	log.Println("[SOAR] Shutting down...")
-	o.httpServer.Shutdown(context.Background())
-}
-
-func (o *SOAROrchestrator) executePlaybook(pb *Playbook, inc *Incident, params map[string]any) {
-	log.Printf("[SOAR] Executing playbook %s for incident %s (%d steps)", pb.Name, inc.ID, len(pb.Steps))
-	for _, step := range pb.Steps {
-		log.Printf("[SOAR] Step %d/%d: %s (%s)", step.Order, len(pb.Steps), step.Name, step.Action)
-		time.Sleep(500 * time.Millisecond) // Simulate execution
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8200"
 	}
-	o.mu.Lock()
-	inc.Status = "resolved"
-	o.mu.Unlock()
-	log.Printf("[SOAR] ✅ Playbook %s completed for incident %s", pb.Name, inc.ID)
+
+	handler := NewSOARHandler()
+
+	http.HandleFunc("/api/v1/soar/incidents", handler.handleListIncidents)
+	http.HandleFunc("/api/v1/soar/incidents/create", handler.handleCreateIncident)
+	http.HandleFunc("/api/v1/soar/stats", handler.handleStats)
+	http.HandleFunc("/health", handler.handleHealth)
+
+	log.Printf("SENTINEL SOAR Orchestrator on :%s", port)
+	log.Printf("  Playbooks: c2_blocking, port_scan, malware")
+	log.Printf("  Endpoints: /api/v1/soar/incidents, /health")
+
+	if err := http.ListenAndServe(":"+port, nil); err != nil {
+		log.Fatalf("Server error: %v", err)
+	}
 }

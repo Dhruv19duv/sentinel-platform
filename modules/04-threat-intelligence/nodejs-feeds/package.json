@@ -1,14 +1,17 @@
 {
   "name": "sentinel-threat-intel",
   "version": "1.0.0",
-  "description": "SENTINEL Threat Intelligence Collector — STIX/TAXII 2.1 IOC feeds",
-  "main": "src/collector.js",
+  "description": "SENTINEL Threat Intelligence Feed Collector - STIX/TAXII, AlienVault OTX, Abuse.ch",
+  "main": "src/main.js",
   "scripts": {
-    "start": "node src/collector.js",
-    "dev": "node --watch src/collector.js"
+    "start": "node src/main.js",
+    "test": "jest"
   },
-  "dependencies": {},
-  "engines": {
-    "node": ">=18.0.0"
+  "dependencies": {
+    "axios": "^1.6.0",
+    "stix": "^2.0.0",
+    "winston": "^3.11.0",
+    "node-cron": "^3.0.3",
+    "uuid": "^9.0.0"
   }
 }

@@ -38,13 +38,17 @@ git push origin main:refs/heads/staging
 
 ## Step 3: Configure Branch Protection (via gh CLI)
 
+> **Note**: Replace `:owner/:repo` with your GitHub org/repo (e.g., `myorg/sentinel`), or omit it entirely — `gh` automatically infers the repo from the current directory.
+
 Run the following commands to set up branch protection rules:
 
 ```bash
+REPO="myorg/sentinel"  # ← Change this to your org/repo
+
 # ============================================================
 # Branch: main (production)
 # ============================================================
-gh api repos/:owner/:repo/branches/main/protection \
+gh api repos/$REPO/branches/main/protection \
   --method PUT \
   --field required_status_checks='{
     "strict": true,

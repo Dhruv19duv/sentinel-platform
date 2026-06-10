@@ -22,7 +22,7 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 from dataclasses import dataclass, field
 from collections import defaultdict
 
-from ..config import config
+from config import config
 
 logger = logging.getLogger("sentinel.sniffer")
 

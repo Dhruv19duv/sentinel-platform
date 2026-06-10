@@ -1,0 +1,44 @@
+---
+- name: SENTINEL — Block Malicious IP
+  hosts: firewalls
+  gather_facts: no
+  vars:
+    target_ip: "{{ target_ip | default('0.0.0.0') }}"
+    block_reason: "{{ block_reason | default('Suspicious activity detected by SENTINEL') }}"
+    block_duration: "{{ block_duration | default(3600) }}"
+
+  tasks:
+    - name: Validate IP address
+      ansible.builtin.assert:
+        that:
+          - target_ip | ipaddr
+        fail_msg: "Invalid IP address: {{ target_ip }}"
+
+    - name: Block IP with iptables
+      ansible.builtin.iptables:
+        chain: INPUT
+        source: "{{ target_ip }}"
+        jump: DROP
+        comment: "SENTINEL: {{ block_reason }}"
+      become: yes
+      register: iptables_result
+
+    - name: Block IP in hosts.deny
+      ansible.builtin.lineinfile:
+        path: /etc/hosts.deny
+        line: "ALL: {{ target_ip }}"
+        create: yes
+      become: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Add to fail2ban blocklist
+      ansible.builtin.lineinfile:
+        path: /etc/fail2ban/blocklist.txt
+        line: "{{ target_ip }} # {{ block_reason }} ({{ ansible_date_time.iso8601 }})"
+        create: yes
+      become: yes
+      when: ansible_facts.services['fail2ban'] is defined
+
+    - name: Log blocking action
+      ansible.builtin.debug:
+        msg: "BLOCKED {{ target_ip }} — {{ block_reason }}"

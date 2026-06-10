@@ -1,0 +1,2 @@
+# SENTINEL SOAR Python Playbooks
+# Core library only — no external dependencies required

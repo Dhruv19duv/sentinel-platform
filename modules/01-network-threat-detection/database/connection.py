@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy import text
 
-from ..config import config
+from config import config
 from .schema import create_tables
 
 logger = logging.getLogger("sentinel.database")
