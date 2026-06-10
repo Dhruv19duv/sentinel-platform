@@ -9,7 +9,7 @@ import os
 import logging
 from typing import Dict, Any, List, Optional
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, BackgroundTasks
@@ -139,7 +139,7 @@ async def health_check():
         "status": "healthy",
         "service": "sentinel-ml-engine",
         "version": "1.0.0",
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
     }
 
 
@@ -165,7 +165,7 @@ async def predict(packet: PacketData):
         confidence=result.confidence,
         contributing_features=result.contributing_features,
         description=result.description,
-        timestamp=datetime.utcnow().isoformat(),
+        timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
     )
 
 

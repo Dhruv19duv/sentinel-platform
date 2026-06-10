@@ -10,7 +10,7 @@ Tables:
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Column, Integer, BigInteger, Float, String, Text, Boolean,
@@ -72,7 +72,7 @@ class ThreatAlertDB(Base):
     acknowledged_by = Column(String(100), nullable=True)
     acknowledged_at = Column(DateTime, nullable=True)
     resolved_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
     __table_args__ = (
         Index("idx_alerts_status_severity", "status", "severity", "timestamp"),

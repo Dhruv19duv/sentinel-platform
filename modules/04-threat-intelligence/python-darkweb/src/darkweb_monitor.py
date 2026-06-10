@@ -8,7 +8,7 @@ import re
 import json
 import hashlib
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Optional, Set
 from dataclasses import dataclass, asdict
 
@@ -86,7 +86,7 @@ class DarkwebMonitor:
             severity=severity,
             extracted_iocs=unique_iocs[:50],  # Limit to top 50
             raw_snippet=content[:500],
-            discovered_at=datetime.utcnow().isoformat(),
+            discovered_at=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
             hash=raw_hash,
         )
         
@@ -128,7 +128,7 @@ class DarkwebMonitor:
             "by_source": {s: sum(1 for f in self.findings if f.source == s) for s in set(f.source for f in self.findings)},
             "total_iocs_extracted": sum(len(f.extracted_iocs) for f in self.findings),
             "findings": [asdict(f) for f in self.findings[-50:]],  # Last 50 findings
-            "generated_at": datetime.utcnow().isoformat(),
+            "generated_at": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
         }
     
     def simulate_scan(self):

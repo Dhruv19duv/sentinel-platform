@@ -26,7 +26,7 @@ import hashlib
 import logging
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from collections import defaultdict
 
 logger = logging.getLogger("sentinel.forensics")
@@ -60,7 +60,7 @@ class TimelineEvent:
 
     @property
     def formatted_time(self) -> str:
-        return datetime.utcfromtimestamp(self.timestamp).strftime("%Y-%m-%d %H:%M:%S")
+        return datetime.fromtimestamp(self.timestamp, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
 @dataclass
@@ -87,7 +87,7 @@ class ForensicAnalyzer:
     def __init__(self, case_name: str, investigator: str = "SENTINEL Analyst"):
         self.case = ForensicsCase(
             case_id=int(time.time() * 1000),
-            case_number=f"FR-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}",
+            case_number=f"FR-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}",
             title=case_name,
             description="",
             investigator=investigator,
@@ -217,7 +217,7 @@ td {{ padding: 10px; border-bottom: 1px solid #1f2937; font-size: 13px; }}
 <body>
 <div class="container">
 <h1>🔬 SENTINEL Forensic Analysis Report</h1>
-<p style="color:#6b7280;font-family:monospace">Case: {self.case.case_number} | {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC</p>
+<p style="color:#6b7280;font-family:monospace">Case: {self.case.case_number} | {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC</p>
 <div class="stats">
 <div class="stat-card"><h3>Case</h3><div class="value">{self.case.title}</div></div>
 <div class="stat-card"><h3>Timeline Events</h3><div class="value">{len(self.case.timeline)}</div></div>

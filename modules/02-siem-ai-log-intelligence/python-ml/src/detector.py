@@ -21,7 +21,7 @@ import hashlib
 import logging
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -86,7 +86,7 @@ class SIEMAlert:
             "severity": self.severity,
             "title": self.title,
             "description": self.description,
-            "timestamp": datetime.utcfromtimestamp(self.timestamp).isoformat() + "Z",
+            "timestamp": datetime.fromtimestamp(self.timestamp, tz=timezone.utc).isoformat().replace('+00:00', 'Z'),
             "source_ip": self.source_ip,
             "mitre_technique": self.mitre_technique,
             "confidence": self.confidence,

@@ -19,7 +19,7 @@ import time
 import json
 import logging
 from typing import Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, HTTPException
 from pydantic import ValidationError
@@ -81,7 +81,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
     def packet_to_response(p: CapturedPacket, idx: int = 0) -> PacketResponse:
         return PacketResponse(
             id=f"PKT-{int(p.timestamp * 1000)}-{idx}",
-            timestamp=datetime.utcfromtimestamp(p.timestamp).isoformat() + "Z",
+            timestamp=datetime.fromtimestamp(p.timestamp, tz=timezone.utc).isoformat().replace('+00:00', 'Z'),
             src_ip=p.src_ip,
             dst_ip=p.dst_ip,
             src_port=p.src_port,
@@ -102,7 +102,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
             severity=a.severity,
             title=a.title,
             description=a.description,
-            timestamp=datetime.utcfromtimestamp(a.timestamp).isoformat() + "Z",
+            timestamp=datetime.fromtimestamp(a.timestamp, tz=timezone.utc).isoformat().replace('+00:00', 'Z'),
             source_ip=a.source_ip,
             destination_ip=a.destination_ip,
             protocol=a.protocol,
@@ -123,7 +123,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
         db_connected = deps["db"].is_connected if deps["db"] else False
         
         return HealthResponse(
-            timestamp=datetime.utcnow().isoformat() + "Z",
+            timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
             sniffer_running=sniffer_running,
             model_trained=model_trained,
             database_connected=db_connected,
@@ -298,7 +298,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
                     "severity": alert.severity,
                     "title": alert.title,
                     "description": alert.description,
-                    "timestamp": datetime.utcfromtimestamp(alert.timestamp),
+                    "timestamp": datetime.fromtimestamp(alert.timestamp, tz=timezone.utc),
                     "source_ip": alert.source_ip,
                     "destination_ip": alert.destination_ip,
                     "protocol": alert.protocol,

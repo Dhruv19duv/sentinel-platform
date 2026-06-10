@@ -17,7 +17,7 @@ Detection Rules:
 
 import time
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional, Set, Tuple
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
@@ -116,7 +116,7 @@ class SignatureDetector:
     def _generate_alert_id(self) -> str:
         """Generate a unique alert ID."""
         self._alert_counter += 1
-        ts = datetime.utcnow().strftime("%Y%m%d%H%M%S")
+        ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
         return f"ALT-{ts}-{self._alert_counter:04d}"
     
     def _check_port_scan(self, packet: CapturedPacket) -> Optional[ThreatAlert]:
