@@ -1,0 +1,62 @@
+name: SENTINEL CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-python:
+    name: Python Tests (Modules 1–6)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module:
+          - "modules/01-network-threat-detection"
+          - "modules/02-siem-ai-log-intelligence/python-ml"
+          - "modules/03-vulnerability-scanner/python-reporter"
+          - "modules/04-threat-intelligence/python-darkweb"
+          - "modules/05-soar-incident-response/python-playbooks"
+          - "modules/06-digital-forensics/python-analyzer"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - run: pip install pytest numpy scikit-learn scipy
+      - run: python -m pytest tests/ -v --tb=short -q
+        working-directory: ${{ matrix.module }}
+
+  frontend:
+    name: Frontend TypeScript Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: web/frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  deploy-vercel:
+    name: Deploy to Vercel
+    if: github.ref == 'refs/heads/main'
+    needs: [test-python, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel-args: "--prod"
+          working-directory: web/frontend

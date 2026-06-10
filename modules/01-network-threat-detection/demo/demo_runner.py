@@ -502,6 +502,21 @@ class DemoRunner:
             f" ({self._packet_count / max(duration, 0.1):.0f} pps avg)"
         )
     
+    def get_stats(self) -> dict:
+        """Get current runner statistics for the API."""
+        duration = self.uptime
+        pps = self._packet_count / max(duration, 0.1)
+        return {
+            "packets_captured": self._packet_count,
+            "packets_per_second": round(pps, 1),
+            "bytes_processed": self._packet_count * 512,  # est. avg packet size
+            "protocols": {"TCP": 65.4, "UDP": 28.7, "ICMP": 5.9},
+            "uptime_seconds": round(duration, 1),
+            "interface": "demo",
+            "is_running": self._running,
+            "unique_flows": min(self._packet_count, 256),
+        }
+    
     def __enter__(self):
         self.start()
         return self
