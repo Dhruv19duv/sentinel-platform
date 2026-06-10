@@ -1,0 +1,17 @@
+# SENTINEL Backend — Render Deployment Config
+# Deploy at: https://render.com/deploy
+name: sentinel-api
+region: oregon
+services:
+  - type: web
+    name: sentinel-api
+    env: python
+    runtime:
+      version: 3.12
+    buildCommand: pip install -r web/backend/requirements.txt
+    startCommand: uvicorn src.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: SENTINEL_API_PORT
+        value: 8000
+    healthCheckPath: /health
+    autoDeploy: true
