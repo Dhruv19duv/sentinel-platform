@@ -21,6 +21,12 @@ import logging
 from typing import Optional, List
 from datetime import datetime, timezone
 
+
+def _utc_iso(dt=None):
+    if dt is None:
+        dt = datetime.now(timezone.utc)
+    return dt.isoformat().replace('+00:00', 'Z')
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, HTTPException
 from pydantic import ValidationError
 
@@ -81,7 +87,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
     def packet_to_response(p: CapturedPacket, idx: int = 0) -> PacketResponse:
         return PacketResponse(
             id=f"PKT-{int(p.timestamp * 1000)}-{idx}",
-            timestamp=datetime.fromtimestamp(p.timestamp, tz=timezone.utc).isoformat().replace('+00:00', 'Z'),
+            timestamp=_utc_iso(datetime.fromtimestamp(p.timestamp, tz=timezone.utc)),
             src_ip=p.src_ip,
             dst_ip=p.dst_ip,
             src_port=p.src_port,
@@ -102,7 +108,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
             severity=a.severity,
             title=a.title,
             description=a.description,
-            timestamp=datetime.fromtimestamp(a.timestamp, tz=timezone.utc).isoformat().replace('+00:00', 'Z'),
+            timestamp=_utc_iso(datetime.fromtimestamp(a.timestamp, tz=timezone.utc)),
             source_ip=a.source_ip,
             destination_ip=a.destination_ip,
             protocol=a.protocol,
@@ -123,7 +129,7 @@ def create_router(sniffer=None, sig_detector=None, anom_detector=None, db_manage
         db_connected = deps["db"].is_connected if deps["db"] else False
         
         return HealthResponse(
-            timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+            timestamp=_utc_iso(),
             sniffer_running=sniffer_running,
             model_trained=model_trained,
             database_connected=db_connected,

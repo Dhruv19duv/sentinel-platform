@@ -11,6 +11,10 @@ from typing import Dict, Any, List, Optional
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
+
+def _utcnow():
+    return datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+
 import numpy as np
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
@@ -139,7 +143,7 @@ async def health_check():
         "status": "healthy",
         "service": "sentinel-ml-engine",
         "version": "1.0.0",
-        "timestamp": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+        "timestamp": _utcnow(),
     }
 
 
@@ -165,7 +169,7 @@ async def predict(packet: PacketData):
         confidence=result.confidence,
         contributing_features=result.contributing_features,
         description=result.description,
-        timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+        timestamp=_utcnow(),
     )
 
 

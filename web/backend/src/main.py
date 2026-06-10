@@ -13,6 +13,10 @@ from typing import Optional, Dict, Any, List
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
+
+def _utcnow():
+    return datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -110,31 +114,31 @@ DEMO_ALERTS = [
         id="ALT-001", alert_type="Port Scan", severity="high",
         source_ip="45.33.32.156", destination_ip="10.0.0.5",
         protocol="TCP", description="Port scan detected from external IP",
-        mitre_technique="T1046", timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        mitre_technique="T1046", timestamp=_utcnow()
     ),
     AlertResponse(
         id="ALT-002", alert_type="Malware C2", severity="critical",
         source_ip="10.0.0.15", destination_ip="185.234.72.18",
         protocol="TCP", description="Connection to known C2 infrastructure",
-        mitre_technique="T1071", timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        mitre_technique="T1071", timestamp=_utcnow()
     ),
     AlertResponse(
         id="ALT-003", alert_type="DNS Tunneling", severity="high",
         source_ip="10.0.0.22", destination_ip="8.8.8.8",
         protocol="UDP", description="Possible DNS tunneling detected",
-        mitre_technique="T1572", timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        mitre_technique="T1572", timestamp=_utcnow()
     ),
     AlertResponse(
         id="ALT-004", alert_type="Brute Force", severity="high",
         source_ip="103.235.46.91", destination_ip="10.0.0.50",
         protocol="TCP", description="SSH brute force attempt from external",
-        mitre_technique="T1110", timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        mitre_technique="T1110", timestamp=_utcnow()
     ),
     AlertResponse(
         id="ALT-005", alert_type="Data Exfiltration", severity="critical",
         source_ip="10.0.0.100", destination_ip="198.51.100.23",
         protocol="ICMP", description="Large ICMP packets leaving network",
-        mitre_technique="T1048", timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        mitre_technique="T1048", timestamp=_utcnow()
     ),
 ]
 
@@ -245,13 +249,13 @@ async def get_network_flows(limit: int = 100):
             src_ip="10.0.0.1", dst_ip="10.0.0.2",
             src_port=443, dst_port=54321,
             protocol="TCP", bytes_sent=10240,
-            threat_score=0.1, timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+            threat_score=0.1, timestamp=_utcnow()
         ),
         NetworkFlow(
             src_ip="45.33.32.156", dst_ip="10.0.0.5",
             src_port=4444, dst_port=12345,
             protocol="TCP", bytes_sent=512,
-            threat_score=0.85, timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+            threat_score=0.85, timestamp=_utcnow()
         ),
     ]
     return flows[:limit]
@@ -267,7 +271,7 @@ async def get_compliance_status():
         "gdpr": {"score": 90, "status": "compliant", "articles_passed": 89, "articles_total": 99},
         "it_act_2000": {"score": 94, "status": "compliant", "sections_passed": 17, "sections_total": 18},
         "overall_score": 87.5,
-        "last_assessment": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+        "last_assessment": _utcnow(),
     }
 
 
@@ -290,7 +294,7 @@ async def get_network_status():
 @app.post("/api/v1/network/alerts/{alert_id}/acknowledge")
 async def acknowledge_alert(alert_id: str):
     """Acknowledge a security alert."""
-    return {"status": "acknowledged", "alert_id": alert_id, "timestamp": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')}
+    return {"status": "acknowledged", "alert_id": alert_id, "timestamp": _utcnow()}
 
 
 # --- SIEM API ---
@@ -325,7 +329,7 @@ async def start_vulnerability_scan(targets: List[str]):
         "status": "queued",
         "targets": targets,
         "estimated_duration_seconds": 300,
-        "created_at": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+        "created_at": _utcnow(),
     }
 
 
@@ -369,12 +373,12 @@ async def get_incidents():
         {
             "id": "INC-001", "title": "Potential C2 Communication", "severity": "critical",
             "status": "analyzing", "assigned_to": "analyst@sentinel.io",
-            "playbook": "C2 Blocking Playbook", "created_at": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+            "playbook": "C2 Blocking Playbook", "created_at": _utcnow(),
         },
         {
             "id": "INC-002", "title": "Port Scan from External IP", "severity": "high",
             "status": "containing", "assigned_to": "soc@sentinel.io",
-            "playbook": "Port Scan Investigation", "created_at": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+            "playbook": "Port Scan Investigation", "created_at": _utcnow(),
         },
     ]
 
@@ -390,7 +394,7 @@ async def create_forensic_case(title: str, description: str, severity: str = "hi
         "case_number": f"FR-2026-{case_id[:8].upper()}",
         "title": title,
         "status": "open",
-        "created_at": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+        "created_at": _utcnow(),
     }
 
 
@@ -403,7 +407,7 @@ async def health_check():
         "status": "healthy",
         "service": "sentinel-api",
         "version": "1.0.0",
-        "timestamp": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+        "timestamp": _utcnow(),
         "modules": {
             "network_detection": "running",
             "siem": "running",

@@ -25,6 +25,10 @@ import logging
 from typing import Dict, List, Optional, Set, Tuple
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
 from collections import defaultdict
 
 logger = logging.getLogger("sentinel.darkweb")
@@ -140,7 +144,7 @@ class DarkwebMonitor:
                 "has_password": l.plaintext_password is not None,
             } for l in domain_leaks[:50]],
             "top_domains": top,
-            "timestamp": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+            "timestamp": _utcnow(),
         }
 
     def get_stats(self) -> Dict:

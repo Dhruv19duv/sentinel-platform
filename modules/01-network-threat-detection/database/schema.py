@@ -12,6 +12,10 @@ Tables:
 import uuid
 from datetime import datetime, timezone
 
+
+def _utcnow():
+    return datetime.now(timezone.utc)
+
 from sqlalchemy import (
     Column, Integer, BigInteger, Float, String, Text, Boolean,
     DateTime, JSON, Index, UniqueConstraint, create_engine
@@ -26,7 +30,7 @@ class CapturedPacketDB(Base):
     __tablename__ = "captured_packets"
     
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    timestamp = Column(DateTime, nullable=False, index=True)
+    timestamp = Column(DateTime(timezone=True), nullable=False, index=True)
     src_ip = Column(String(45), nullable=False, index=True)  # IPv6 max 45 chars
     dst_ip = Column(String(45), nullable=False, index=True)
     src_port = Column(Integer, default=0)
@@ -70,9 +74,9 @@ class ThreatAlertDB(Base):
     raw_data = Column(JSON, nullable=True)  # Additional context
     status = Column(String(20), default="open", index=True)  # open, acknowledged, resolved
     acknowledged_by = Column(String(100), nullable=True)
-    acknowledged_at = Column(DateTime, nullable=True)
-    resolved_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    acknowledged_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     
     __table_args__ = (
         Index("idx_alerts_status_severity", "status", "severity", "timestamp"),
@@ -90,8 +94,8 @@ class NetworkFlowDB(Base):
     src_port = Column(Integer, nullable=False)
     dst_port = Column(Integer, nullable=False)
     protocol = Column(String(10), nullable=False)
-    first_seen = Column(DateTime, nullable=False)
-    last_seen = Column(DateTime, nullable=False)
+    first_seen = Column(DateTime(timezone=True), nullable=False)
+    last_seen = Column(DateTime(timezone=True), nullable=False)
     total_packets = Column(BigInteger, default=0)
     total_bytes = Column(BigInteger, default=0)
     packets_per_second = Column(Float, default=0.0)

@@ -23,6 +23,12 @@ from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+
+def _utc_iso(dt=None):
+    if dt is None:
+        dt = datetime.now(timezone.utc)
+    return dt.isoformat().replace('+00:00', 'Z')
+
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.ensemble import IsolationForest
@@ -86,7 +92,7 @@ class SIEMAlert:
             "severity": self.severity,
             "title": self.title,
             "description": self.description,
-            "timestamp": datetime.fromtimestamp(self.timestamp, tz=timezone.utc).isoformat().replace('+00:00', 'Z'),
+            "timestamp": _utc_iso(datetime.fromtimestamp(self.timestamp, tz=timezone.utc)),
             "source_ip": self.source_ip,
             "mitre_technique": self.mitre_technique,
             "confidence": self.confidence,
