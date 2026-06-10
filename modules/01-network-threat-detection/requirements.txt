@@ -1,0 +1,33 @@
+# SENTINEL Module 1: Network Threat Detection
+# =============================================
+# Core dependencies for packet sniffing, detection, and API
+#
+# Install: pip install -r requirements.txt
+
+# Packet capture & analysis
+scapy>=2.5.0              # Packet manipulation and sniffing
+dpkt>=1.9.8               # Fast packet parsing (alternative)
+
+# Web API
+fastapi>=0.104.0          # REST API framework
+uvicorn[standard]>=0.24.0 # ASGI server
+websockets>=12.0          # WebSocket support
+python-socketio>=5.11.0   # Socket.IO for real-time events
+
+# Data processing
+numpy>=1.24.0             # Numerical computations
+pandas>=2.0.0             # Data manipulation
+scikit-learn>=1.3.0       # ML models (Isolation Forest)
+joblib>=1.3.0             # Model serialization
+
+# Database
+sqlalchemy>=2.0.0         # ORM
+asyncpg>=0.29.0           # Async PostgreSQL driver
+alembic>=1.13.0           # Database migrations
+psycopg2-binary>=2.9.0    # PostgreSQL adapter (sync fallback)
+
+# Utilities
+python-dateutil>=2.8.0    # Date parsing
+pydantic>=2.5.0           # Data validation
+python-dotenv>=1.0.0      # Environment variables
+rich>=13.0.0              # Terminal formatting (beautiful CLI)
