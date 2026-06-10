@@ -23,8 +23,8 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from enum import Enum
 
-from ..sniffer.packet_sniffer import CapturedPacket
-from ..config import config
+from sniffer.packet_sniffer import CapturedPacket
+from config import config
 
 logger = logging.getLogger("sentinel.signature")
 

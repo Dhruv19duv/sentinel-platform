@@ -1,0 +1,128 @@
+# =============================================================================
+# SENTINEL Cybersecurity Platform — Docker Compose
+# =============================================================================
+# Single-command deployment for Module 1: Network Threat Detection.
+#
+# Usage:
+#   docker compose up -d                    # Start all services
+#   docker compose logs -f                  # Follow logs
+#   docker compose down                     # Stop all services
+#   docker compose restart api              # Restart a single service
+#   docker compose run --rm api pytest      # Run tests
+#
+# Services:
+#   postgres   - PostgreSQL 16 database for threat storage
+#   api        - FastAPI backend with ML detection engines
+#   frontend   - React + Nginx dashboard
+# =============================================================================
+
+version: "3.8"
+
+services:
+  # ── PostgreSQL Database ──────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: sentinel-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sentinel
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${SENTINEL_DB_PASSWORD:-sentinel_secret_2024}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - sentinel_pgdata:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - sentinel-net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── FastAPI Backend (Module 1: Network Threat Detection) ────────
+  api:
+    build:
+      context: ../modules/01-network-threat-detection
+      dockerfile: ../../deploy/docker/Dockerfile.module1
+    container_name: sentinel-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Database
+      SENTINEL_DB_HOST: postgres
+      SENTINEL_DB_PORT: 5432
+      SENTINEL_DB_NAME: sentinel
+      SENTINEL_DB_USER: sentinel
+      SENTINEL_DB_PASSWORD: ${SENTINEL_DB_PASSWORD:-sentinel_secret_2024}
+
+      # Module Configuration
+      SENTINEL_DEMO_MODE: "true"
+      DEMO_PPS: ${DEMO_PPS:-100}
+      SENTINEL_TRAINING_SECONDS: ${TRAINING_SECONDS:-15}
+      API_PORT: "8000"
+      SENTINEL_CORS_ORIGINS: "http://localhost:3000,http://localhost"
+
+      # Logging
+      PYTHONUNBUFFERED: "1"
+      LOG_LEVEL: ${SENTINEL_LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - sentinel-net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── React Frontend Dashboard ────────────────────────────────────
+  frontend:
+    build:
+      context: ../web/frontend
+      dockerfile: ../../deploy/docker/Dockerfile.module1-frontend
+    container_name: sentinel-frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+    environment:
+      VITE_API_URL: http://api:8000
+      VITE_WS_URL: ws://api:8000/ws
+    networks:
+      - sentinel-net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ── Volumes ────────────────────────────────────────────────────────
+volumes:
+  sentinel_pgdata:
+    driver: local
+
+# ── Networks ───────────────────────────────────────────────────────
+networks:
+  sentinel-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

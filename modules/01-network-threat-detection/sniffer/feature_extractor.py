@@ -20,8 +20,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .packet_sniffer import CapturedPacket
-from ..config import config
+from sniffer.packet_sniffer import CapturedPacket
+from config import config
 
 import logging
 

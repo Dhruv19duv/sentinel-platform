@@ -1,0 +1,60 @@
+# =============================================================================
+# SENTINEL Module 1 — Network Threat Detection API
+# =============================================================================
+# Multi-stage build: installs system deps, Python packages, then runs FastAPI.
+#
+# Build:  docker build -t sentinel-module1 -f deploy/docker/Dockerfile.module1 .
+# Run:    docker run -p 8000:8000 sentinel-module1
+# =============================================================================
+
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+# Install system dependencies for scikit-learn and numpy
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    curl \
+    libffi-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements and install dependencies
+COPY modules/01-network-threat-detection/requirements.txt .
+RUN pip install --no-cache-dir --user -r requirements.txt
+
+# ── Runtime Stage ──────────────────────────────────────────
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install runtime-only system deps
+RUN apt-get update && apt-get install -y \
+    curl \
+    netbase \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy installed packages from builder
+COPY --from=builder /root/.local /root/.local
+ENV PATH=/root/.local/bin:$PATH
+
+# Copy module code
+COPY modules/01-network-threat-detection/ .
+
+# Environment variables (override via docker-compose or -e)
+ENV SENTINEL_DEMO_MODE=true
+ENV DEMO_PPS=100
+ENV SENTINEL_TRAINING_SECONDS=15
+ENV API_PORT=8000
+ENV SENTINEL_CORS_ORIGINS="http://localhost:3000,http://localhost"
+ENV PYTHONUNBUFFERED=1
+
+# Expose API port
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Run the module entry point (reads DEMO_PPS, API_PORT from env)
+CMD python run.py --demo --pps "${DEMO_PPS:-100}" --port "${API_PORT:-8000}" --train "${SENTINEL_TRAINING_SECONDS:-15}"

@@ -25,9 +25,9 @@ from dataclasses import dataclass
 import numpy as np
 from sklearn.ensemble import IsolationForest
 
-from ..sniffer.packet_sniffer import CapturedPacket
-from ..sniffer.feature_extractor import FeatureExtractor
-from ..config import config
+from sniffer.packet_sniffer import CapturedPacket
+from sniffer.feature_extractor import FeatureExtractor
+from config import config
 
 logger = logging.getLogger("sentinel.anomaly")
 
@@ -138,12 +138,12 @@ class AnomalyDetector:
         elif self._feature_extractor:
             features = self._feature_extractor.get_feature_vector(packet_or_features)
         else:
-            # Without a feature extractor, use default features
-            features = np.zeros(len(self._feature_names), dtype=np.float32)
+            # Extract basic features directly from the packet when no feature extractor
+            features = self._extract_basic_features(packet_or_features)
         
         # If model isn't trained yet, use simple heuristic
         if not self._is_trained or self._model is None:
-            return self._heuristic_detection(features)
+            return self._heuristic_detection(features, packet_or_features)
         
         self._total_predictions += 1
         
@@ -173,7 +173,21 @@ class AnomalyDetector:
             feature_vector=features,
         )
     
-    def _heuristic_detection(self, features: np.ndarray) -> AnomalyResult:
+    def _extract_basic_features(self, packet: CapturedPacket) -> np.ndarray:
+        """Extract basic features directly from a packet without a FeatureExtractor."""
+        features = np.zeros(len(self._feature_names), dtype=np.float32)
+        features[0] = min(packet.packet_size / 1500.0, 1.0)           # packet_size
+        features[1] = min(packet.payload_size / max(packet.packet_size, 1), 1.0)  # payload_ratio
+        features[2] = min(packet.ttl / 255.0, 1.0)                     # ttl
+        features[16] = 1.0 if packet.dst_port in config.detector.suspicious_ports else 0.0  # suspicious_port
+        features[17] = 1.0 if (packet.protocol == "TCP" and "SYN" in packet.flags and "ACK" not in packet.flags) else 0.0  # syn_only
+        features[18] = min(abs(packet.packet_size - 300) / 1000.0, 1.0)  # packet_size_zscore (crude estimate)
+        features[19] = 0.5  # burst_score (moderate default for first packet)
+        if packet.payload_size > 1000:
+            features[18] = min(features[18] + 0.5, 1.0)
+        return features
+    
+    def _heuristic_detection(self, features: np.ndarray, original_packet=None) -> AnomalyResult:
         """
         Simple statistical detection when ML model isn't trained.
         
@@ -182,7 +196,7 @@ class AnomalyDetector:
         anomaly_score = 0.0
         triggers = []
         
-        # Feature 0: Packet size > 90% MTU
+        # Feature 0: Packet size > 90% MTU (also check raw packet if available)
         if features[0] > 0.9:
             anomaly_score += 0.3
             triggers.append("large_packet")
@@ -266,9 +280,11 @@ class AnomalyDetector:
         """Get detection statistics."""
         return {
             "is_trained": self._is_trained,
+            "model_trained": self._is_trained,
             "total_predictions": self._total_predictions,
+            "total_alerts": self._anomaly_count,
             "anomalies_detected": self._anomaly_count,
-            "anomaly_rate": round(self._anomaly_count / max(self._total_predictions, 1) * 100, 2),
+            "anomaly_detection_rate": round(self._anomaly_count / max(self._total_predictions, 1), 2),
             "training_samples": len(self._training_data),
             "feature_count": len(self._feature_names),
             "threshold": self._anomaly_threshold,
